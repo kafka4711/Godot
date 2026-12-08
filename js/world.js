@@ -1,0 +1,371 @@
+'use strict';
+
+const SKY_TOP = 0x5b9bd5;
+const SKY_HORIZON = 0xcfe3ee;
+
+/** Erzeugt prozedurale Texturen auf einem Canvas. */
+function makeTexture(size, draw, anisotropy = 1) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  draw(c.getContext('2d'), size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = anisotropy;
+  return tex;
+}
+
+function speckle(ctx, size, rand, count, colors, minS, maxS) {
+  for (let i = 0; i < count; i++) {
+    ctx.fillStyle = colors[Math.floor(rand() * colors.length)];
+    const s = minS + rand() * (maxS - minS);
+    ctx.fillRect(rand() * size, rand() * size, s, s);
+  }
+}
+
+/** Baut die komplette 3D-Szenerie rund um die Strecke. */
+class World {
+  constructor(scene, track, renderer) {
+    this.scene = scene;
+    this.track = track;
+    this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    this.rand = Utils.seededRandom(4242);
+    this.gatePosts = [];   // Kollisionskreise der Torpfosten
+    this.markerPosts = []; // Kollisionskreise der Leitpfosten
+
+    this.addSkyAndLights();
+    this.addGround();
+    this.addRoad();
+    this.addMarkerPosts();
+    this.addStartLine();
+    this.addGate(0, 'START · ZIEL', '#111111', '#ffffff');
+    track.checkpoints.forEach((cp, i) => this.addGate(cp, `CHECKPOINT ${i + 1}`, '#f5c542', '#111111'));
+    this.addTrees();
+    this.addMountains();
+  }
+
+  // ---------------------------------------------------------------- Himmel & Licht
+
+  addSkyAndLights() {
+    const sky = document.createElement('canvas');
+    sky.width = 2;
+    sky.height = 256;
+    const ctx = sky.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#' + SKY_TOP.toString(16).padStart(6, '0'));
+    grad.addColorStop(0.55, '#' + SKY_HORIZON.toString(16).padStart(6, '0'));
+    grad.addColorStop(1, '#' + SKY_HORIZON.toString(16).padStart(6, '0'));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 2, 256);
+    this.scene.background = new THREE.CanvasTexture(sky);
+    this.scene.fog = new THREE.Fog(SKY_HORIZON, 900, 4200);
+
+    this.scene.add(new THREE.HemisphereLight(0xdceeff, 0x4a6b2e, 0.7));
+
+    const sun = new THREE.DirectionalLight(0xfff0d0, 0.85);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = -450;
+    sc.right = 450;
+    sc.top = 450;
+    sc.bottom = -450;
+    sc.near = 50;
+    sc.far = 2000;
+    sun.shadow.bias = -0.0008;
+    this.scene.add(sun);
+    this.scene.add(sun.target);
+    this.sun = sun;
+    this.sunOffset = new THREE.Vector3(-380, 700, -260);
+  }
+
+  /** Der Schattenbereich wandert mit dem Auto mit. */
+  followSun(x, z) {
+    this.sun.position.set(x + this.sunOffset.x, this.sunOffset.y, z + this.sunOffset.z);
+    this.sun.target.position.set(x, 0, z);
+  }
+
+  // ---------------------------------------------------------------- Boden & Strecke
+
+  addGround() {
+    const { track } = this;
+    const size = Math.max(track.width, track.height) + 9000;
+    const tex = makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#4c7a36';
+      ctx.fillRect(0, 0, s, s);
+      speckle(ctx, s, this.rand, 2600, ['rgba(30,60,20,0.35)', 'rgba(120,160,80,0.3)', 'rgba(70,110,45,0.4)'], 2, 6);
+    }, this.aniso);
+    tex.repeat.set(size / 220, size / 220);
+
+    const geo = new THREE.PlaneGeometry(size, size);
+    geo.rotateX(-Math.PI / 2);
+    const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
+    ground.position.set(track.width / 2, 0, track.height / 2);
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+  }
+
+  /** Band entlang der Mittellinie mit der halben Breite halfWidth. */
+  ribbon(halfWidth, y, material, tileLength) {
+    const { points, N } = this.track;
+    const pos = [];
+    const uv = [];
+    const nrm = [];
+    const idx = [];
+    let v = 0;
+    for (let i = 0; i <= N; i++) {
+      const p = points[i % N];
+      const n = this.track.normalAt(i % N);
+      if (i > 0) {
+        const q = points[i - 1];
+        v += Math.hypot(p.x - q.x, p.y - q.y) / tileLength;
+      }
+      // links (−Normale) und rechts (+Normale)
+      pos.push(p.x - n.x * halfWidth, y, p.y - n.y * halfWidth);
+      pos.push(p.x + n.x * halfWidth, y, p.y + n.y * halfWidth);
+      uv.push(0, v, 1, v);
+      nrm.push(0, 1, 0, 0, 1, 0);
+    }
+    for (let i = 0; i < N; i++) {
+      const a = 2 * i;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      idx.push(a, b, c, b, d, c);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    return mesh;
+  }
+
+  addRoad() {
+    const { track } = this;
+    const rand = this.rand;
+
+    const gravel = makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#b99c6b';
+      ctx.fillRect(0, 0, s, s);
+      // Spurrillen
+      for (const u of [0.3, 0.7]) {
+        const g = ctx.createLinearGradient((u - 0.08) * s, 0, (u + 0.08) * s, 0);
+        g.addColorStop(0, 'rgba(110,85,50,0)');
+        g.addColorStop(0.5, 'rgba(110,85,50,0.45)');
+        g.addColorStop(1, 'rgba(110,85,50,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect((u - 0.08) * s, 0, 0.16 * s, s);
+      }
+      speckle(ctx, s, rand, 5000, ['rgba(90,70,40,0.45)', 'rgba(235,215,175,0.45)', 'rgba(140,115,80,0.5)'], 1, 3);
+    }, this.aniso);
+
+    const verge = makeTexture(128, (ctx, s) => {
+      ctx.fillStyle = '#8c7a4e';
+      ctx.fillRect(0, 0, s, s);
+      speckle(ctx, s, rand, 1400, ['rgba(70,100,40,0.5)', 'rgba(60,45,25,0.4)', 'rgba(170,150,110,0.4)'], 1, 4);
+    }, this.aniso);
+
+    const half = track.roadWidth / 2;
+    this.ribbon(half + track.vergeWidth, 0.3,
+      new THREE.MeshLambertMaterial({ map: verge, side: THREE.DoubleSide }), 90);
+    this.ribbon(half, 0.6,
+      new THREE.MeshLambertMaterial({ map: gravel, side: THREE.DoubleSide }), 160);
+  }
+
+  /** Rot-weiße Leitpfosten entlang beider Fahrbahnränder. */
+  addMarkerPosts() {
+    const { track } = this;
+    const spots = [];
+    const off = track.roadWidth / 2 + track.vergeWidth + 6;
+    for (let i = 0; i < track.N; i += 14) {
+      const p = track.points[i];
+      const n = track.normalAt(i);
+      for (const s of [-1, 1]) spots.push({ x: p.x + n.x * off * s, z: p.y + n.y * off * s });
+    }
+    this.markerPosts = spots.map((s) => ({ x: s.x, y: s.z, r: 1.5 }));
+    const geo = new THREE.BoxGeometry(2.5, 14, 2.5);
+    geo.translate(0, 7, 0);
+    const post = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xf4f4f4 }), spots.length);
+    const capGeo = new THREE.BoxGeometry(2.7, 3, 2.7);
+    capGeo.translate(0, 12, 0);
+    const cap = new THREE.InstancedMesh(capGeo, new THREE.MeshLambertMaterial({ color: 0xd7261e }), spots.length);
+    const m = new THREE.Matrix4();
+    spots.forEach((s, i) => {
+      m.makeTranslation(s.x, 0, s.z);
+      post.setMatrixAt(i, m);
+      cap.setMatrixAt(i, m);
+    });
+    for (const mesh of [post, cap]) {
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+    }
+  }
+
+  addStartLine() {
+    const { track } = this;
+    const sq = 10;
+    const rows = 2;
+    const cols = Math.ceil(track.roadWidth / sq);
+    const c = document.createElement('canvas');
+    c.width = rows * 16;
+    c.height = cols * 16;
+    const ctx = c.getContext('2d');
+    for (let r = 0; r < rows; r++) {
+      for (let k = 0; k < cols; k++) {
+        ctx.fillStyle = (r + k) % 2 === 0 ? '#ffffff' : '#111111';
+        ctx.fillRect(r * 16, k * 16, 16, 16);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    const geo = new THREE.PlaneGeometry(rows * sq, track.roadWidth);
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+      map: tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    }));
+    const p = track.points[0];
+    mesh.position.set(p.x, 0.8, p.y);
+    mesh.rotation.y = -track.directionAt(0);
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+  }
+
+  /** Torbogen mit Banner quer über die Strecke. */
+  addGate(index, text, bg, fg) {
+    const { track } = this;
+    const p = track.points[index];
+    const span = track.roadWidth + 2 * track.vergeWidth + 16;
+    const dir = track.directionAt(index);
+    const group = new THREE.Group();
+    group.position.set(p.x, 0, p.y);
+    group.rotation.y = -dir;
+    for (const s of [-1, 1]) {
+      this.gatePosts.push({
+        x: p.x - Math.sin(dir) * (s * span) / 2,
+        y: p.y + Math.cos(dir) * (s * span) / 2,
+        r: 4,
+      });
+    }
+
+    const postMat = new THREE.MeshLambertMaterial({ color: 0x2b2b2b });
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(5, 80, 5), postMat);
+      post.position.set(0, 40, (s * span) / 2);
+      group.add(post);
+    }
+
+    const c = document.createElement('canvas');
+    // Seitenverhältnis passend zur Bannerfläche, damit die Schrift nicht verzerrt wird
+    c.height = 128;
+    c.width = Math.round((128 * (span + 5)) / 18);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+    ctx.fillStyle = fg;
+    ctx.font = 'bold 72px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, c.width / 2, c.height / 2 + 4);
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = this.aniso;
+
+    const plain = new THREE.MeshLambertMaterial({ color: new THREE.Color(bg) });
+    const banner = new THREE.MeshLambertMaterial({ map: tex });
+    // Reihenfolge der Box-Seiten: +X, −X, +Y, −Y, +Z, −Z
+    const bannerMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(3, 18, span + 5),
+      [banner, banner, plain, plain, plain, plain]
+    );
+    bannerMesh.position.set(0, 72, 0);
+    group.add(bannerMesh);
+
+    group.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
+    this.scene.add(group);
+  }
+
+  // ---------------------------------------------------------------- Bäume & Berge
+
+  addTrees() {
+    const trees = this.track.trees;
+    const trunkGeo = new THREE.CylinderGeometry(0.18, 0.25, 1, 6);
+    trunkGeo.translate(0, 0.5, 0);
+    const crownGeo = new THREE.ConeGeometry(1, 1, 8);
+    crownGeo.translate(0, 0.5, 0);
+
+    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x5a3d22 }), trees.length);
+    const crownsLow = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length);
+    const crownsHigh = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length);
+
+    const d = new THREE.Object3D();
+    const col = new THREE.Color();
+    trees.forEach((t, i) => {
+      const h = t.r * 4.2;
+      d.position.set(t.x, 0, t.y);
+      d.rotation.set(0, t.rot, 0);
+      d.scale.set(t.r * 1.3, h * 0.35, t.r * 1.3);
+      d.updateMatrix();
+      trunks.setMatrixAt(i, d.matrix);
+
+      d.position.set(t.x, h * 0.22, t.y);
+      d.scale.set(t.r * 1.25, h * 0.55, t.r * 1.25);
+      d.updateMatrix();
+      crownsLow.setMatrixAt(i, d.matrix);
+
+      d.position.set(t.x, h * 0.5, t.y);
+      d.scale.set(t.r * 0.9, h * 0.5, t.r * 0.9);
+      d.updateMatrix();
+      crownsHigh.setMatrixAt(i, d.matrix);
+
+      const g = 0.32 + t.shade * 0.18;
+      col.setRGB(g * 0.35, g, g * 0.35);
+      crownsLow.setColorAt(i, col);
+      col.setRGB(g * 0.45, g * 1.15, g * 0.4);
+      crownsHigh.setColorAt(i, col);
+    });
+
+    for (const mesh of [trunks, crownsLow, crownsHigh]) {
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+    }
+  }
+
+  addMountains() {
+    const { track } = this;
+    const cx = track.width / 2;
+    const cz = track.height / 2;
+    const baseR = Math.hypot(track.width, track.height) / 2 + 1400;
+    const mat = new THREE.MeshLambertMaterial({ color: 0x6d8a6a, flatShading: true });
+    const snow = new THREE.MeshLambertMaterial({ color: 0xf2f5f7, flatShading: true });
+    const rand = this.rand;
+    const count = 46;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + rand() * 0.1;
+      const r = baseR + rand() * 900;
+      const h = 500 + rand() * 900;
+      const w = 600 + rand() * 700;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(w, h, 7), mat);
+      m.position.set(cx + Math.cos(a) * r, h / 2 - 20, cz + Math.sin(a) * r);
+      m.rotation.y = rand() * Math.PI;
+      this.scene.add(m);
+      if (h > 1050) {
+        const capH = h * 0.22;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.22 * 1.02, capH, 7), snow);
+        cap.position.set(m.position.x, h - 20 - capH / 2 + 1, m.position.z);
+        cap.rotation.y = m.rotation.y;
+        this.scene.add(cap);
+      }
+    }
+  }
+}

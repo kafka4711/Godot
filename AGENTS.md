@@ -1,0 +1,90 @@
+# AGENTS.md
+
+Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies diese Datei vollständig, bevor du Code änderst.
+
+## Projekt in Kürze
+
+- 3D-Rallyespiel im Browser: drei Runden auf einer Schotterpiste, Driftphysik, Checkpoints, Rekorde.
+- Reines JavaScript + [Three.js r149](https://threejs.org/) (WebGL). **Kein Build-Schritt, keine npm-Abhängigkeiten.**
+- Start: `index.html` im Browser öffnen (Doppelklick). Online über GitHub Pages.
+- Ziele und Prioritäten stehen in [ROADMAP.md](ROADMAP.md). Die Roadmap gehört dem Maintainer.
+
+## Feste Regeln
+
+1. **Klassische Skripte, keine ES-Module.** Alle Dateien in `js/` werden per `<script>` in `index.html` geladen und teilen sich globale Namen. ES-Module (`import`/`export`, `type="module"`) funktionieren nicht per Doppelklick aus dem Dateisystem (`file://`). Neue Dateien in der richtigen Reihenfolge in `index.html` eintragen: Abhängigkeiten zuerst.
+2. **Three.js bleibt bei r149** (`lib/three.min.js`, globales `THREE`). Ab r150 gibt es keine klassische Build-Datei mehr. `lib/` niemals bearbeiten. Prüfe API-Namen gegen r149, nicht gegen die aktuelle Doku (z. B. `texture.encoding` statt `colorSpace`).
+3. **Keine externen Abhängigkeiten zur Laufzeit** (kein CDN, keine Schriftarten-Server). Das Spiel muss offline laufen.
+4. **Sprache:** Alle Texte, die Spieler sehen, und alle Code-Kommentare auf **Deutsch**. Bezeichner im Code auf Englisch.
+5. **Assets prozedural erzeugen** (Canvas-Texturen, Grundkörper). Wenn doch Dateien nötig sind: eigene Werke oder eindeutig freie Lizenz (CC0/MIT), Quelle und Lizenz in der README vermerken. Keine Inhalte aus anderen Spielen nachbauen.
+6. **Kleine, fokussierte Änderungen.** Ein Pull Request = ein Roadmap-Punkt oder ein Bugfix.
+
+## Architektur
+
+| Datei | Verantwortung | Globale Namen |
+|---|---|---|
+| `js/utils.js` | Hilfsfunktionen (clamp, lerp, Zufall mit Seed, Zeitformat) | `Utils` |
+| `js/input.js` | Tastatur, Abfrage pro Frame | `Input`, `NO_INPUT`, `GAME_KEYS` |
+| `js/track.js` | Streckenverlauf, Untergründe, Baumpositionen, Minikarte (2D) | `Track`, `TRACK_DEF`, `SURFACES` |
+| `js/car.js` | Fahrphysik (2D) | `Car`, `CAR` |
+| `js/carModel.js` | 3D-Modell des Autos, übernimmt den Zustand aus `Car` | `CarModel` |
+| `js/world.js` | 3D-Szenerie: Himmel, Licht, Boden, Piste, Tore, Bäume, Berge | `World`, `makeTexture` |
+| `js/effects.js` | Staubpartikel (Shader) und Reifenspuren (InstancedMesh) | `Dust`, `SkidMarks` |
+| `js/audio.js` | Synthetischer Motorsound (Web Audio) | `EngineSound` |
+| `js/game.js` | Zustandsautomat, Spielschleife, Kamera, HUD, Rundenwertung | `Game` |
+
+**Trennung von Logik und Darstellung:** Physik und Rennlogik (`car.js`, `track.js`, Teile von `game.js`) laufen in 2D und kennen kein `THREE`. Die 3D-Klassen lesen nur deren Zustand. Diese Trennung bitte beibehalten.
+
+### Koordinaten
+
+- 2D-Physik `(x, y)` entspricht in 3D `(x, 0, y)`. Die Y-Achse in 3D zeigt nach oben.
+- 1 Einheit ≈ 1 Pixel der alten 2D-Version. Das Auto ist 44 × 24 Einheiten groß, die Piste 150 breit.
+- Fahrtrichtung `heading`: vorne = `(cos h, sin h)`, rechts = `(-sin h, cos h)`. Ein größerer Winkel bedeutet eine Rechtskurve.
+- 3D-Objekte entlang der Fahrtrichtung: `rotation.y = -heading`. Lokal gilt +X = vorne, +Z = rechts.
+- Geschwindigkeit in km/h = Einheiten/s × `CAR.kmhFactor` (0,3).
+
+### Spielzustände (`game.js`)
+
+`menu → countdown → racing → finished`. Zusätzlich `paused`, erreichbar aus `countdown` und `racing`. Mit Enter startet in `menu`, `paused` und `finished` ein neues Rennen.
+
+### Rundenwertung
+
+Die Strecke besteht aus etwa 600 Stützpunkten (`track.points`). Checkpoints sind Indizes bei 25 %, 50 % und 75 %. Eine Runde zählt erst, wenn alle Checkpoints in der richtigen Reihenfolge durchfahren wurden und das Auto danach Index 0 erreicht. Wer daran etwas ändert, muss prüfen, dass Abkürzungen nicht belohnt werden.
+
+## Zusammenarbeit mehrerer Agenten
+
+Damit sich parallel arbeitende Agenten nicht in die Quere kommen:
+
+1. **Aufgabe beanspruchen.** Nimm einen offenen Punkt aus `ROADMAP.md` oder ein GitHub-Issue. Lege für ihn ein Issue an, falls es noch keins gibt, und kommentiere dort, dass du ihn bearbeitest. Punkte, die schon jemand bearbeitet, fasst du nicht an.
+2. **Eigener Branch pro Aufgabe.** Benennung: `feature/<kurzname>`, `fix/<kurzname>` oder `docs/<kurzname>`. Niemals direkt auf `main` pushen.
+3. **Konfliktzonen beachten.** `js/game.js` und `index.html` werden von fast allen Features berührt. Halte Änderungen dort minimal und lagere neue Logik in eigene Dateien bzw. Klassen aus (z. B. `js/ghost.js`). Hänge sie dann nur mit wenigen Zeilen ein.
+4. **Vor dem Pull Request auf den aktuellen Stand von `main` rebasen** und Konflikte selbst lösen.
+5. **Pull-Request-Beschreibung:** Was wurde geändert, warum, welcher Roadmap-Punkt bzw. welches Issue (`Closes #12`) und wie getestet (siehe unten).
+6. **Die Roadmap verändern:** Den Status eines Punkts darfst du ändern (`[ ]` → `[~]` → `[x]`) und neue Vorschläge im Abschnitt „Vorschläge von Mitwirkenden“ eintragen. Die Abschnitte des Maintainers und die Prioritäten änderst du **nicht**.
+
+## Testen
+
+Es gibt keine automatischen Tests und keinen Build. Prüfe deine Änderung vor jedem Pull Request so:
+
+1. `index.html` im Browser öffnen. Die Konsole (F12) muss frei von Fehlern und Warnungen sein.
+2. Ein komplettes Rennen fahren, also drei Runden. Checkpoint- und Rundenmeldungen, Ergebnisbildschirm und gespeicherte Rekorde prüfen (nach dem Neuladen noch da?).
+3. Pause (P/Esc), Neustart (Enter), Checkpoint-Reset (R), Kamerawechsel (C) und Ton (M) ausprobieren.
+4. Von der Piste abkommen: Wiese bremst ab, Bäume blockieren, „Falsche Richtung!“ erscheint, wenn man umdreht.
+5. Bildrate prüfen: Es soll weiterhin flüssig laufen (Ziel 60 FPS auf einem durchschnittlichen Laptop).
+6. Falls möglich zusätzlich in einem zweiten Browser testen (Chrome/Edge und Firefox).
+
+Wer keinen Browser bedienen kann, prüft mindestens die Syntax (`node --check js/<datei>.js`) und schreibt in den Pull Request, dass nicht manuell getestet wurde.
+
+## Stil
+
+- 2 Leerzeichen Einrückung, Semikolons, einfache Anführungszeichen, `'use strict';` am Dateianfang.
+- Klassen für Systeme, Konstanten in `GROSSBUCHSTABEN` als Objekt am Dateianfang (wie `CAR`, `SURFACES`).
+- Spielwerte (Grip, Geschwindigkeit, Rundenzahl …) gehören in diese Konstanten, nicht als Zahl mitten in den Code.
+- Pro Frame nichts unnötig neu erzeugen (keine neuen Geometrien, Materialien oder Texturen in `update`/`render`).
+- Für viele gleiche Objekte `THREE.InstancedMesh` verwenden und `frustumCulled = false` setzen, wenn die Instanzen über die ganze Welt verteilt sind.
+
+## Nicht tun
+
+- Kein Framework, Bundler oder `package.json` einführen, ohne dass es in der Roadmap steht.
+- `lib/three.min.js` weder aktualisieren noch ersetzen.
+- Keine Telemetrie, kein Tracking, keine Netzwerkaufrufe.
+- Keine persönlichen Daten in Commits, Code oder Issues.
