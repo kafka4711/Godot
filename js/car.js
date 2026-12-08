@@ -77,6 +77,7 @@ CAR.maxSpeed = ((CAR.maxRpm / 60) * 2 * Math.PI * CAR.tireRadius) /
   (CAR.gears[CAR.gears.length - 1] * CAR.finalDrive) * WORLD_SCALE;
 
 const RPM_PER_RADS = 60 / (2 * Math.PI);
+const NO_SLOPE = Object.freeze({ x: 0, y: 0 });
 
 /** Fahrphysik (Einspurmodell mit Reifenkräften) in der Ebene, x/y = 3D x/z. */
 class Car {
@@ -107,6 +108,12 @@ class Car {
     this.fyFPrev = 0;
     this.fyRPrev = 0;
     this.throttle = 0;
+    // Höhe über Grund (Welt-Einheiten) – wird vom Spiel aus dem Gelände gesetzt
+    this.z = 0;
+    this.vz = 0;
+    this.airborne = false;
+    this.groundPitch = 0;   // > 0: Nase zeigt bergauf
+    this.groundRoll = 0;    // > 0: rechte Seite tiefer
   }
 
   get speed() {
@@ -121,13 +128,17 @@ class Car {
     return this.gear === -1 ? 'R' : String(this.gear);
   }
 
-  update(dt, input, surface) {
+  /**
+   * slope: Steigung des Geländes {x: dh/dx, y: dh/dy} (dimensionslos),
+   * erzeugt die Hangabtriebskraft. In der Luft: surface = SURFACES.air, slope = 0.
+   */
+  update(dt, input, surface, slope = NO_SLOPE) {
     const vFBefore = this.vF;
     // Feste kleine Teilschritte halten das Reifenmodell stabil
     const steps = Math.max(1, Math.ceil(dt * 240));
     const h = dt / steps;
     this.spinAmount = 0;
-    for (let i = 0; i < steps; i++) this.step(h, input, surface);
+    for (let i = 0; i < steps; i++) this.step(h, input, surface, slope);
     this.wheelspin = this.spinAmount > 0.2;
 
     const fx = Math.cos(this.heading);
@@ -193,7 +204,7 @@ class Car {
     return -maxForce * Math.sin(CAR.tireC * Math.atan(stiffness * alpha));
   }
 
-  step(h, input, surface) {
+  step(h, input, surface, slope) {
     const S = WORLD_SCALE;
     const m = CAR.mass;
     const mu = surface.mu;
@@ -302,9 +313,15 @@ class Car {
     const resist = -CAR.dragCoeff * u * speed - (Math.abs(u) > 0.3 ? Math.sign(u) * surface.roll * m * GRAVITY : 0);
     const resistLat = -CAR.dragCoeff * w * speed;
 
+    // --- Hangabtriebskraft (Schwerkraftanteil entlang des Hangs)
+    const gx = -m * GRAVITY * slope.x;
+    const gy = -m * GRAVITY * slope.y;
+    const slopeF = gx * fx + gy * fy;
+    const slopeR = gx * rx + gy * ry;
+
     // --- Summe der Kräfte im Fahrzeugsystem
-    const forceX = fxF * cosD - fyF * sinD + fxR + resist;
-    const forceY = fxF * sinD + fyF * cosD + fyR + resistLat;
+    const forceX = fxF * cosD - fyF * sinD + fxR + resist + slopeF;
+    const forceY = fxF * sinD + fyF * cosD + fyR + resistLat + slopeR;
     const torque = a * (fxF * sinD + fyF * cosD) - b * fyR;
 
     this.longAccel = forceX / m;

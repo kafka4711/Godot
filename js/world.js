@@ -26,9 +26,10 @@ function speckle(ctx, size, rand, count, colors, minS, maxS) {
 
 /** Baut die komplette 3D-Szenerie rund um die Strecke. */
 class World {
-  constructor(scene, track, renderer) {
+  constructor(scene, track, renderer, terrain) {
     this.scene = scene;
     this.track = track;
+    this.terrain = terrain;
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.rand = Utils.seededRandom(4242);
     this.gatePosts = [];   // Kollisionskreise der Torpfosten
@@ -80,9 +81,9 @@ class World {
   }
 
   /** Der Schattenbereich wandert mit dem Auto mit. */
-  followSun(x, z) {
-    this.sun.position.set(x + this.sunOffset.x, this.sunOffset.y, z + this.sunOffset.z);
-    this.sun.target.position.set(x, 0, z);
+  followSun(x, z, y = 0) {
+    this.sun.position.set(x + this.sunOffset.x, y + this.sunOffset.y, z + this.sunOffset.z);
+    this.sun.target.position.set(x, y, z);
   }
 
   // ---------------------------------------------------------------- Boden & Strecke
@@ -95,14 +96,40 @@ class World {
       ctx.fillRect(0, 0, s, s);
       speckle(ctx, s, this.rand, 2600, ['rgba(30,60,20,0.35)', 'rgba(120,160,80,0.3)', 'rgba(70,110,45,0.4)'], 2, 6);
     }, this.aniso);
-    tex.repeat.set(size / 220, size / 220);
+    const mat = new THREE.MeshLambertMaterial({ map: tex });
+    const TILE = 220;   // Texturkachel in Welt-Einheiten, für alle Bodenflächen gleich
 
-    const geo = new THREE.PlaneGeometry(size, size);
-    geo.rotateX(-Math.PI / 2);
-    const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
-    ground.position.set(track.width / 2, 0, track.height / 2);
-    ground.receiveShadow = true;
-    this.scene.add(ground);
+    /** Ebene von (ax, az) bis (bx, bz) mit Unterteilung; UV aus Weltkoordinaten. */
+    const groundPatch = (ax, az, bx, bz, segX, segZ, heightFn) => {
+      const geo = new THREE.PlaneGeometry(bx - ax, bz - az, segX, segZ);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i) + (ax + bx) / 2;
+        const z = pos.getZ(i) + (az + bz) / 2;
+        pos.setXYZ(i, x, heightFn(x, z), z);
+        uv.setXY(i, x / TILE, z / TILE);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+    };
+
+    // Gelände-Mesh aus der Höhenkarte (Rasterpunkte = Höhenkarte)
+    const t = this.terrain;
+    groundPatch(t.x0, t.z0, t.x1, t.z1, t.nx, t.nz, (x, z) => t.groundMeshHeight(x, z));
+
+    // Weite Ebene auf Höhe 0 rund um das Gelände: vier Streifen ohne Überlappung,
+    // das Gelände läuft an seinem Rand genau auf Höhe 0 aus
+    const ox = track.width / 2 - size / 2;
+    const oz = track.height / 2 - size / 2;
+    const flat = () => 0;
+    groundPatch(ox, oz, t.x0, oz + size, 1, 1, flat);            // links
+    groundPatch(t.x1, oz, ox + size, oz + size, 1, 1, flat);     // rechts
+    groundPatch(t.x0, oz, t.x1, t.z0, 1, 1, flat);               // oben
+    groundPatch(t.x0, t.z1, t.x1, oz + size, 1, 1, flat);        // unten
   }
 
   /** Band entlang der Mittellinie (Stützpunkte from … to) mit der halben Breite halfWidth. */
@@ -110,7 +137,6 @@ class World {
     const { points, N } = this.track;
     const pos = [];
     const uv = [];
-    const nrm = [];
     const idx = [];
     let v = 0;
     for (let i = from; i <= to; i++) {
@@ -120,11 +146,14 @@ class World {
         const q = points[(i - 1) % N];
         v += Math.hypot(p.x - q.x, p.y - q.y) / tileLength;
       }
-      // links (−Normale) und rechts (+Normale)
-      pos.push(p.x - n.x * halfWidth, y, p.y - n.y * halfWidth);
-      pos.push(p.x + n.x * halfWidth, y, p.y + n.y * halfWidth);
+      // links (−Normale) und rechts (+Normale), jeweils auf Geländehöhe + y
+      const lx = p.x - n.x * halfWidth;
+      const lz = p.y - n.y * halfWidth;
+      const rx = p.x + n.x * halfWidth;
+      const rz = p.y + n.y * halfWidth;
+      pos.push(lx, this.terrain.heightAt(lx, lz) + y, lz);
+      pos.push(rx, this.terrain.heightAt(rx, rz) + y, rz);
       uv.push(0, v, 1, v);
-      nrm.push(0, 1, 0, 0, 1, 0);
     }
     for (let i = 0; i < to - from; i++) {
       const a = 2 * i;
@@ -135,9 +164,9 @@ class World {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
+    geo.computeVertexNormals();   // Dreiecke zeigen nach oben (+Y), auch am Hang
     const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
     this.scene.add(mesh);
@@ -207,7 +236,7 @@ class World {
       for (const s of [-1, 1]) spots.push({ x: p.x + n.x * off * s, z: p.y + n.y * off * s });
     }
     // Umfahrbar: Treffer und Flugphase berechnet MarkerPosts (js/posts.js)
-    this.markerPosts = new MarkerPosts(this.scene, spots);
+    this.markerPosts = new MarkerPosts(this.scene, spots, (x, z) => this.terrain.heightAt(x, z));
   }
 
   addStartLine() {
@@ -215,28 +244,26 @@ class World {
     const sq = 10;
     const rows = 2;
     const cols = Math.ceil(track.roadWidth / sq);
+    // Textur: u quer zur Fahrbahn (cols Felder), v in Fahrtrichtung (rows Felder)
     const c = document.createElement('canvas');
-    c.width = rows * 16;
-    c.height = cols * 16;
+    c.width = cols * 16;
+    c.height = rows * 16;
     const ctx = c.getContext('2d');
     for (let r = 0; r < rows; r++) {
       for (let k = 0; k < cols; k++) {
         ctx.fillStyle = (r + k) % 2 === 0 ? '#ffffff' : '#111111';
-        ctx.fillRect(r * 16, k * 16, 16, 16);
+        ctx.fillRect(k * 16, r * 16, 16, 16);
       }
     }
     const tex = new THREE.CanvasTexture(c);
     tex.magFilter = THREE.NearestFilter;
-    const geo = new THREE.PlaneGeometry(rows * sq, track.roadWidth);
-    geo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
-      map: tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-    }));
-    const p = track.points[0];
-    mesh.position.set(p.x, 0.8, p.y);
-    mesh.rotation.y = -track.directionAt(0);
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
+    const mat = new THREE.MeshLambertMaterial({
+      map: tex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    });
+    // Als kurzes Band über den ersten Streckenabschnitt – folgt so dem Gelände
+    const a = track.points[0];
+    const b = track.points[1];
+    this.ribbon(track.roadWidth / 2, 0.8, mat, Math.hypot(b.x - a.x, b.y - a.y), 0, 1);
   }
 
   /** Torbogen mit Banner quer über die Strecke. */
@@ -246,7 +273,8 @@ class World {
     const span = track.roadWidth + 2 * track.vergeWidth + 16;
     const dir = track.directionAt(index);
     const group = new THREE.Group();
-    group.position.set(p.x, 0, p.y);
+    // Pfosten 2 Einheiten in den Boden, damit sie auch am Hang nicht schweben
+    group.position.set(p.x, this.terrain.heightAt(p.x, p.y) - 2, p.y);
     group.rotation.y = -dir;
     for (const s of [-1, 1]) {
       this.gatePosts.push({
@@ -314,18 +342,20 @@ class World {
     const col = new THREE.Color();
     trees.forEach((t, i) => {
       const h = t.r * 4.2;
-      d.position.set(t.x, 0, t.y);
+      const ground = this.terrain.heightAt(t.x, t.y);
+      // Stamm reicht 3 Einheiten in den Boden (am Hang kein Schweben)
+      d.position.set(t.x, ground - 3, t.y);
       d.rotation.set(0, t.rot, 0);
-      d.scale.set(t.r * 1.3, h * 0.35, t.r * 1.3);
+      d.scale.set(t.r * 1.3, h * 0.35 + 3, t.r * 1.3);
       d.updateMatrix();
       trunks.setMatrixAt(i, d.matrix);
 
-      d.position.set(t.x, h * 0.22, t.y);
+      d.position.set(t.x, ground + h * 0.22, t.y);
       d.scale.set(t.r * 1.25, h * 0.55, t.r * 1.25);
       d.updateMatrix();
       crownsLow.setMatrixAt(i, d.matrix);
 
-      d.position.set(t.x, h * 0.5, t.y);
+      d.position.set(t.x, ground + h * 0.5, t.y);
       d.scale.set(t.r * 0.9, h * 0.5, t.r * 0.9);
       d.updateMatrix();
       crownsHigh.setMatrixAt(i, d.matrix);

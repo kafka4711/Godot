@@ -44,7 +44,8 @@ _Umgesetzt (noch im Browser zu bestätigen): mehr Einschlag über dem Kurvenwink
 - Die Tuning-Ziele aus [AGENTS.md](AGENTS.md#fahrphysik-carjs) weiter erfüllt sind (0–100 km/h, Höchstgeschwindigkeit, kein Zittern).
 **Hinweise:** Mögliche Stellschrauben in `js/car.js`: Lenkbegrenzung (`atan(...) + 0.16`), Lenkgeschwindigkeit (`steerRate`), Reifenwerte (`tireB`, `tireC`), Antriebsverteilung (`frontDriveShare`), Schwerpunkt (`cgToFront`) und der Mindestanteil für die Längskraft im Reibkreis. Vorher und nachher dieselbe Kurve fahren und vergleichen.
 
-### [ ] 🔴 3D-Gelände mit Erhebungen
+### [x] 🔴 3D-Gelände mit Erhebungen
+_Umgesetzt in `js/terrain.js`: Hügel (bis ca. ±13 m), höhere Erhebungen abseits der Strecke, geglättetes Pistenprofil mit drei Kuppen (Absprung ab ca. 70 km/h), Hangabtriebskraft, Flugphase mit Landung, Auto, Kamera, Bäume, Tore und Pfosten folgen dem Gelände. Einstellbar über `TERRAIN`._
 > „Die Map braucht 3D-Terrain mit Erhöhungen.“
 
 **Warum:** Eine flache Ebene wirkt leblos. Hügel, Kuppen und Senken machen eine Rallye aus.

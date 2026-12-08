@@ -10,6 +10,8 @@ const SURFACES = {
   road:  { name: 'Schotter', mu: 0.8,  roll: 0.03, dust: '#c9ad7c', skid: '#8a6d45' },
   verge: { name: 'Bankett',  mu: 0.65, roll: 0.06, dust: '#a08a5c', skid: '#6b5a3a' },
   grass: { name: 'Wiese',    mu: 0.5,  roll: 0.1,  dust: '#6f9a4e', skid: '#3a5a26' },
+  // In der Luft: praktisch keine Haftung (μ > 0, damit nirgends durch 0 geteilt wird)
+  air:   { name: 'In der Luft', mu: 0.001, roll: 0, dust: null, skid: null },
 };
 
 /** Kontrollpunkte der Strecke (werden zu einer geschlossenen Kurve geglättet). */

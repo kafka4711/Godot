@@ -228,8 +228,10 @@ class CarModel {
 
   /** Überträgt den Zustand der Fahrphysik auf das Modell. */
   update(car, dt) {
-    this.root.position.set(car.x, 0, car.y);
-    this.root.rotation.y = -car.heading;
+    // Auf dem Gelände: Höhe, dann Gieren → Wanken → Nicken (Euler-Reihenfolge YXZ)
+    this.root.rotation.order = 'YXZ';
+    this.root.position.set(car.x, car.z || 0, car.y);
+    this.root.rotation.set(car.groundRoll || 0, -car.heading, car.groundPitch || 0);
 
     for (const p of this.frontPivots) p.rotation.y = -car.steerAngle;
     // Räder drehen beim Durchdrehen sichtbar schneller

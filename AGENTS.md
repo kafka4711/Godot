@@ -25,7 +25,8 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/utils.js` | Hilfsfunktionen (clamp, lerp, Zufall mit Seed, Zeitformat) | `Utils` |
 | `js/input.js` | Tastatur, Abfrage pro Frame | `Input`, `NO_INPUT`, `GAME_KEYS` |
 | `js/track.js` | Streckenverlauf, Untergründe, Baumpositionen, Minikarte (2D) | `Track`, `TRACK_DEF`, `SURFACES` |
-| `js/car.js` | Fahrphysik (2D) | `Car`, `CAR` |
+| `js/terrain.js` | Höhenkarte: Hügel, Pistenprofil mit Kuppen, `heightAt`/`gradientAt` | `Terrain`, `TERRAIN` |
+| `js/car.js` | Fahrphysik (in der Ebene, plus Hangabtrieb) | `Car`, `CAR`, `WORLD_SCALE`, `GRAVITY`, `NO_SLOPE` |
 | `js/carModel.js` | 3D-Modell des Autos inkl. Cockpit-Innenraum (nur in der Cockpit-Ansicht sichtbar), übernimmt den Zustand aus `Car` | `CarModel` |
 | `js/world.js` | 3D-Szenerie: Himmel, Licht, Boden, Piste, Tore, Bäume, Berge | `World`, `makeTexture` |
 | `js/effects.js` | Staubpartikel (Shader) und Reifenspuren (InstancedMesh) | `Dust`, `SkidMarks` |
@@ -37,7 +38,8 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 
 ### Koordinaten
 
-- 2D-Physik `(x, y)` entspricht in 3D `(x, 0, y)`. Die Y-Achse in 3D zeigt nach oben.
+- 2D-Physik `(x, y)` entspricht in 3D `(x, h, y)`. Die Y-Achse in 3D zeigt nach oben, `h = terrain.heightAt(x, y)` ist die Bodenhöhe.
+- Gelände: Die Fahrphysik bleibt in der Ebene und bekommt die Hangabtriebskraft über `slope`. Höhe, Sprünge und Landung berechnet `Game.updateVertical` (`car.z`, `car.vz`, `car.airborne`). Nick- und Wankwinkel am Hang kommen aus `Game.alignToGround` (`car.groundPitch`, `car.groundRoll`). Alles, was auf dem Boden steht, muss seine Höhe über `heightAt` holen.
 - Maßstab: **1 Meter = `WORLD_SCALE` (10,5) Welt-Einheiten.** Die Piste ist 150 Einheiten (≈ 14 m) breit.
 - Fahrtrichtung `heading`: vorne = `(cos h, sin h)`, rechts = `(-sin h, cos h)`. Ein größerer Winkel bedeutet eine Rechtskurve.
 - 3D-Objekte entlang der Fahrtrichtung: `rotation.y = -heading`. Lokal gilt +X = vorne, +Z = rechts.

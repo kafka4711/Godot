@@ -29,6 +29,8 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 ## Features
 
 - 3D-Grafik mit Echtzeit-Schatten, Nebel und Bergpanorama
+- Hügeliges Gelände mit Kuppen, über die das Auto springt
+- Leitpfosten, die beim Anfahren umfliegen
 - Rallyeauto mit lenkenden, drehenden Rädern, das in Kurven wankt und beim Bremsen nickt
 - Realistische Fahrphysik, orientiert an den Daten des Gruppe-B-Rallyeautos S1 E2 (siehe unten)
 - Lackierung in Weiß, Gelb und Grau

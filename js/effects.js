@@ -62,12 +62,13 @@ class Dust {
     this.geometry.setDrawRange(0, 0);
   }
 
-  spawn(x, z, vx, vz, color) {
+  /** Staubpartikel am Bodenpunkt (x, groundY, z). */
+  spawn(x, groundY, z, vx, vz, color) {
     if (this.list.length >= this.max) this.list.shift();
     const life = 0.7 + Math.random() * 0.8;
     this.tmpColor.set(color);
     this.list.push({
-      x, y: 3, z,
+      x, y: groundY + 3, z,
       vx: vx * 0.15 + (Math.random() - 0.5) * 50,
       vy: 6 + Math.random() * 14,
       vz: vz * 0.15 + (Math.random() - 0.5) * 50,
@@ -136,6 +137,7 @@ class SkidMarks {
     for (let i = 0; i < max; i++) this.mesh.setColorAt(i, black);
 
     this.dummy = new THREE.Object3D();
+    this.dummy.rotation.order = 'YZX';   // Gieren, dann Steigung (um die lokale Z-Achse)
     this.color = new THREE.Color();
   }
 
@@ -144,15 +146,16 @@ class SkidMarks {
     this.mesh.count = 0;
   }
 
-  /** Streifen von (x1, z1) nach (x2, z2). */
-  add(x1, z1, x2, z2, width, color) {
+  /** Streifen von (x1, y1, z1) nach (x2, y2, z2); y = Bodenhöhe. */
+  add(x1, y1, z1, x2, y2, z2, width, color) {
     const dx = x2 - x1;
     const dz = z2 - z1;
     const len = Math.hypot(dx, dz);
     if (len < 0.5 || len > 60) return;
     const d = this.dummy;
-    d.position.set((x1 + x2) / 2, 0.9, (z1 + z2) / 2);
-    d.rotation.set(0, -Math.atan2(dz, dx), 0);
+    d.position.set((x1 + x2) / 2, (y1 + y2) / 2 + 1.1, (z1 + z2) / 2);
+    // erst um die Hochachse in Spurrichtung drehen, dann der Steigung nach kippen
+    d.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(y2 - y1, len));
     d.scale.set(len + 0.2, 1, width);
     d.updateMatrix();
     this.mesh.setMatrixAt(this.next, d.matrix);

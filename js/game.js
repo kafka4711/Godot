@@ -35,7 +35,9 @@ class Game {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 1, 9000);
-    this.world = new World(this.scene, this.track, this.renderer);
+    this.terrain = new Terrain(this.track);
+    this.world = new World(this.scene, this.track, this.renderer, this.terrain);
+    this.slope = { x: 0, y: 0 };
     this.colliders = this.track.trees.map((t) => ({ x: t.x, y: t.y, r: t.r * 0.8 }))
       .concat(this.world.gatePosts);
 
@@ -76,6 +78,10 @@ class Game {
     this.shakeTime = 0;
     this.camPos = new THREE.Vector3();
     this.camLook = new THREE.Vector3();
+    this.tmpPos = new THREE.Vector3();
+    this.tmpLook = new THREE.Vector3();
+    this.tmpQuat = new THREE.Quaternion();
+    this.landingShake = 0;
     this.resetRace();
 
     window.addEventListener('resize', () => this.resize());
@@ -99,6 +105,7 @@ class Game {
     const startIndex = 3;
     const p = this.track.points[startIndex];
     this.car.reset(p.x, p.y, this.track.directionAt(startIndex));
+    this.placeOnGround();
     this.camHeading = this.car.heading;
     this.snapCamera = true;
     this.carModel.resetPose();
@@ -176,10 +183,68 @@ class Game {
     const i = (this.lastCheckpointIndex + 2) % this.track.N;
     const p = this.track.points[i];
     this.car.reset(p.x, p.y, this.track.directionAt(i));
+    this.placeOnGround();
     this.camHeading = this.car.heading;
     this.snapCamera = true;
     this.carModel.resetPose();
     this.prevWheels = null;
+  }
+
+  /** Auto auf den Boden setzen und am Gelände ausrichten (nach einem Reset). */
+  placeOnGround() {
+    const car = this.car;
+    car.z = this.terrain.heightAt(car.x, car.y);
+    car.vz = 0;
+    car.airborne = false;
+    this.alignToGround();
+  }
+
+  /** Nick- und Wankwinkel aus der Geländeneigung unter dem Auto. */
+  alignToGround() {
+    const car = this.car;
+    const g = this.terrain.gradientAt(car.x, car.y, this.slope);
+    const fx = Math.cos(car.heading);
+    const fy = Math.sin(car.heading);
+    car.groundPitch = Math.atan(g.x * fx + g.y * fy);       // bergauf = Nase hoch
+    car.groundRoll = -Math.atan(g.x * -fy + g.y * fx);      // rechts höher = nach links geneigt
+  }
+
+  /**
+   * Höhe des Autos: am Boden folgt es dem Gelände; fällt der Boden schneller
+   * ab als die Wurfparabel (Kuppe bei hohem Tempo), hebt es ab.
+   */
+  updateVertical(dt) {
+    const car = this.car;
+    if (dt <= 0) return;
+    const ground = this.terrain.heightAt(car.x, car.y);
+    const g = GRAVITY * WORLD_SCALE;
+
+    if (car.airborne) {
+      car.vz -= g * dt;
+      car.z += car.vz * dt;
+      if (car.z <= ground) {
+        const impact = -car.vz;
+        car.z = ground;
+        car.vz = 0;
+        car.airborne = false;
+        // harte Landung kostet etwas Tempo
+        const loss = Utils.clamp(impact / 2000, 0, 0.15);
+        car.vx *= 1 - loss;
+        car.vy *= 1 - loss;
+        this.landingShake = Utils.clamp(impact / 150, 0, 1.5);
+      }
+    } else {
+      const ballistic = car.z + car.vz * dt - 0.5 * g * dt * dt;
+      if (ground < ballistic - 1.0) {
+        car.airborne = true;
+        car.z = ballistic;
+        car.vz -= g * dt;
+      } else {
+        car.vz = (ground - car.z) / dt;
+        car.z = ground;
+      }
+    }
+    if (!car.airborne) this.alignToGround();
   }
 
   showMessage(text, seconds, cls = '') {
@@ -252,9 +317,11 @@ class Game {
     }
 
     const near = this.track.nearest(this.car.x, this.car.y);
-    this.surface = this.track.surfaceAt(near.dist, near.index);
-    this.car.update(dt, racing ? input : NO_INPUT, this.surface);
+    this.surface = this.car.airborne ? SURFACES.air : this.track.surfaceAt(near.dist, near.index);
+    const slope = this.car.airborne ? NO_SLOPE : this.terrain.gradientAt(this.car.x, this.car.y, this.slope);
+    this.car.update(dt, racing ? input : NO_INPUT, this.surface, slope);
     this.handleCollisions();
+    this.updateVertical(dt);
     this.world.markerPosts.update(dt, this.car);
 
     if (racing) {
@@ -345,14 +412,24 @@ class Game {
 
   updateEffects(dt) {
     const car = this.car;
+    this.landingShake *= Math.exp(-6 * dt);
+    if (car.airborne) {
+      // In der Luft keine Spuren und kein Staub
+      this.prevWheels = null;
+      this.dust.update(dt);
+      return;
+    }
     const wheels = car.rearWheels();
+    for (const w of wheels) w.h = this.terrain.heightAt(w.x, w.y);
     // Ab ca. 4 m/s Querrutschen, beim Durchdrehen oder mit Handbremse gibt es Spuren und Staub
     const drifting = car.slip > 4 * WORLD_SCALE || (car.wheelspin && car.speed > 10 && car.speed < 15 * WORLD_SCALE) ||
       (this.input.handbrake && car.speed > 60 && this.state === 'racing');
 
-    if (this.prevWheels && drifting) {
+    if (this.prevWheels && drifting && this.surface.skid) {
       for (let i = 0; i < 2; i++) {
-        this.skids.add(this.prevWheels[i].x, this.prevWheels[i].y, wheels[i].x, wheels[i].y, 4.5, this.surface.skid);
+        const a = this.prevWheels[i];
+        const b = wheels[i];
+        this.skids.add(a.x, a.h, a.y, b.x, b.h, b.y, 4.5, this.surface.skid);
       }
     }
     this.prevWheels = wheels;
@@ -361,7 +438,7 @@ class Game {
       (car.speed / CAR.maxSpeed) * (this.surface === SURFACES.road ? 0.7 : 0.35);
     // Auf Asphalt staubt es nicht (dust = null), dort bleiben nur Reifenspuren
     if (this.surface.dust && Math.random() < dustAmount) {
-      for (const w of wheels) this.dust.spawn(w.x, w.y, car.vx, car.vy, this.surface.dust);
+      for (const w of wheels) this.dust.spawn(w.x, w.h, w.y, car.vx, car.vy, this.surface.dust);
     }
     this.dust.update(dt);
   }
@@ -392,9 +469,11 @@ class Game {
     if (this.state === 'menu') {
       // Langsame Kamerafahrt um das Auto im Hauptmenü
       const a = this.menuOrbit;
-      camera.position.set(car.x + Math.cos(a) * 130, 45, car.y + Math.sin(a) * 130);
+      const cx = car.x + Math.cos(a) * 130;
+      const cz = car.y + Math.sin(a) * 130;
+      camera.position.set(cx, Math.max(car.z + 45, this.terrain.heightAt(cx, cz) + 15), cz);
       camera.up.set(0, 1, 0);
-      camera.lookAt(car.x, 12, car.y);
+      camera.lookAt(car.x, car.z + 12, car.y);
       this.snapCamera = true;
       return;
     }
@@ -414,7 +493,7 @@ class Game {
         : this.surface === SURFACES.verge ? 0.25 : 0.4;
       const amp = rough * Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
       const t = this.shakeTime;
-      this.camPos.y += amp * (Math.sin(t * 37) + 0.5 * Math.sin(t * 61));
+      this.camPos.y += (amp + this.landingShake) * (Math.sin(t * 37) + 0.5 * Math.sin(t * 61));
       this.camPos.x += amp * 0.4 * Math.sin(t * 43);
       this.camHeading = car.heading;
       this.snapCamera = false;
@@ -434,29 +513,33 @@ class Game {
     this.camHeading += diff * (mode.hood ? 1 : 1 - Math.exp(-4 * dt));
     if (this.snapCamera) this.camHeading = target;
 
-    let pos;
-    let look;
     if (mode.hood) {
-      const hx = Math.cos(car.heading);
-      const hz = Math.sin(car.heading);
-      pos = new THREE.Vector3(car.x + hx * 12, 19.5, car.y + hz * 12);
-      look = new THREE.Vector3(car.x + hx * 120, 14, car.y + hz * 120);
-      this.camPos.copy(pos);
-      this.camLook.copy(look);
+      // Motorhaube: fest an der Karosserie, neigt sich mit Gelände und Fahrbewegung
+      const body = this.carModel.body;
+      this.carModel.root.updateMatrixWorld(true);
+      body.localToWorld(this.camPos.set(12, 19.5, 0));
+      body.localToWorld(this.camLook.set(120, 14, 0));
+      body.getWorldQuaternion(this.tmpQuat);
+      camera.up.set(0, 1, 0).applyQuaternion(this.tmpQuat);
     } else {
-      pos = new THREE.Vector3(car.x - fx * mode.dist, mode.height, car.y - fz * mode.dist);
-      look = new THREE.Vector3(car.x + fx * mode.lookAhead, mode.lookHeight, car.y + fz * mode.lookAhead);
+      this.tmpPos.set(car.x - fx * mode.dist, car.z + mode.height, car.y - fz * mode.dist);
+      this.tmpLook.set(car.x + fx * mode.lookAhead, car.z + mode.lookHeight, car.y + fz * mode.lookAhead);
       if (this.snapCamera) {
-        this.camPos.copy(pos);
-        this.camLook.copy(look);
+        this.camPos.copy(this.tmpPos);
+        this.camLook.copy(this.tmpLook);
       } else {
-        this.camPos.lerp(pos, 1 - Math.exp(-10 * dt));
-        this.camLook.lerp(look, 1 - Math.exp(-12 * dt));
+        this.camPos.lerp(this.tmpPos, 1 - Math.exp(-10 * dt));
+        this.camLook.lerp(this.tmpLook, 1 - Math.exp(-12 * dt));
       }
+      // Nie unter das Gelände tauchen (z. B. hinter einer Kuppe)
+      const minY = this.terrain.heightAt(this.camPos.x, this.camPos.z) + 10;
+      if (this.camPos.y < minY) this.camPos.y = minY;
     }
     this.snapCamera = false;
 
     camera.position.copy(this.camPos);
+    if (this.landingShake > 0.01) camera.position.y += this.landingShake * Math.sin(this.shakeTime * 47);
+    this.shakeTime += dt;
     camera.lookAt(this.camLook);
   }
 
@@ -465,7 +548,7 @@ class Game {
     this.carModel.setCockpitView(cockpit);
     this.carModel.update(this.car, this.state === 'paused' ? 0 : dt);
     this.updateCamera(this.state === 'paused' ? 0 : dt);
-    this.world.followSun(this.car.x, this.car.y);
+    this.world.followSun(this.car.x, this.car.y, this.car.z);
     this.dust.setScale(this.renderer.domElement.height, this.camera.fov);
     this.renderer.render(this.scene, this.camera);
     if (this.state !== 'menu') this.drawMinimap();
