@@ -33,7 +33,65 @@ _Noch offen – hier trägt der Maintainer seine Vision ein._
 **Hinweise:** (optional) Ideen, Beispiele, was auf keinen Fall passieren soll
 -->
 
-_Noch keine Einträge._
+### [ ] 🔴 Lenkung auf Schotter direkter machen
+> „Das Auto lässt sich zu schwer auf dem Untergrund lenken, dafür dass es sich um ein allradbetriebenes Fahrzeug handelt.“
+
+**Warum:** Ein Allrad-Rallyeauto soll sich auf Schotter willig einlenken und mit Gas durch die Kurve ziehen lassen. Im Moment fühlt es sich träge an.
+**Fertig, wenn:**
+- Das Auto auf Schotter spürbar direkter einlenkt, auch mit Tastatur.
+- Man mit Gas sichtbar durch Kurven ziehen kann (Allrad-Traktion) und nicht über die Vorderräder nach außen schiebt.
+- Die Tuning-Ziele aus [AGENTS.md](AGENTS.md#fahrphysik-carjs) weiter erfüllt sind (0–100 km/h, Höchstgeschwindigkeit, kein Zittern).
+**Hinweise:** Mögliche Stellschrauben in `js/car.js`: Lenkbegrenzung (`atan(...) + 0.16`), Lenkgeschwindigkeit (`steerRate`), Reifenwerte (`tireB`, `tireC`), Antriebsverteilung (`frontDriveShare`), Schwerpunkt (`cgToFront`) und der Mindestanteil für die Längskraft im Reibkreis. Vorher und nachher dieselbe Kurve fahren und vergleichen.
+
+### [ ] 🔴 3D-Gelände mit Erhebungen
+> „Die Map braucht 3D-Terrain mit Erhöhungen.“
+
+**Warum:** Eine flache Ebene wirkt leblos. Hügel, Kuppen und Senken machen eine Rallye aus.
+**Fertig, wenn:**
+- Gelände und Strecke Höhenunterschiede haben (Hügel, Kuppen, Senken) und die Piste dem Gelände folgt.
+- Das Auto der Höhe folgt, sich am Hang neigt und an Kuppen abhebt (kleine Sprünge).
+- Bäume, Pfosten und Tore auf dem Gelände stehen statt darin zu schweben oder zu versinken.
+- Die Minikarte und die Rundenwertung weiter funktionieren.
+**Hinweise:** Die Physik rechnet bisher rein in der Ebene. Eine Höhenfunktion (z. B. Rauschen plus geglättete Höhe entlang der Strecke) mit Abfrage `heightAt(x, y)` wäre der Einstieg. Steigungen sollten auch das Beschleunigen beeinflussen (Hangabtriebskraft). Fällt die Architektur-Beschreibung in AGENTS.md damit weg, bitte dort aktualisieren.
+
+### [ ] 🔴 Asphaltabschnitte auf der Strecke
+> „Baue auch Asphaltteile auf die Map statt nur Schotter.“
+
+**Warum:** Abwechslung im Untergrund (wie bei echten Mischbelag-Rallyes). Auf Asphalt wird außerdem die Werksbeschleunigung von 3,1 s auf 0–100 km/h erreichbar.
+**Fertig, wenn:**
+- Die Strecke mindestens zwei Asphaltabschnitte hat, die sich optisch klar vom Schotter unterscheiden (dunkler Belag, Mittellinie o. ä.).
+- Asphalt einen eigenen Untergrund in `SURFACES` hat (μ ≈ 1,0, geringer Rollwiderstand) und das HUD „Asphalt“ anzeigt.
+- Auf Asphalt dunkle Reifenspuren statt Staub entstehen.
+- Der Übergang zwischen den Belägen sauber aussieht.
+
+### [ ] 🟡 Leitpfosten umfahrbar machen
+> „Die Poller müssen beweglich sein, wenn wir reinfahren.“
+
+**Warum:** Rot-weiße Leitpfosten sind nachgiebig. Ein harter Stopp wie an einem Baum fühlt sich falsch an.
+**Fertig, wenn:**
+- Leitpfosten beim Anfahren umkippen bzw. weggeschleudert werden (einfache Physik reicht) und liegen bleiben.
+- Das Auto dabei nur wenig Tempo verliert und nicht abprallt.
+- Die Pfosten beim Neustart des Rennens wieder stehen.
+**Hinweise:** Gemeint sind die Leitpfosten am Pistenrand (`World.addMarkerPosts`). Bäume und die Pfosten der Start- und Checkpoint-Tore bleiben feste Hindernisse, solange nichts anderes festgelegt ist.
+
+### [ ] 🟡 Detaillierteres Automodell
+> „Das Auto soll detaillierter sein, nutze eine etwas höhere Poly-Bauart.“
+
+**Warum:** Das Auto besteht bisher aus einfachen Quadern und ist das, was man im Spiel am meisten sieht.
+**Fertig, wenn:**
+- Die Karosserie abgerundete Formen hat (z. B. eigene Geometrie über Profile/Extrusion statt Quader): schräge Front, ausgestellte Kotflügel, Radhäuser, abgeschrägte Scheiben.
+- Details wie Felgen mit Speichen, Spiegel, Lufteinlässe und Scheinwerfer modelliert sind.
+- Die Bildrate weiterhin flüssig ist (Richtwert: Auto unter ca. 20.000 Dreiecke).
+- Die Cockpit-Ansicht weiter passt (Innenraum, freie Sicht).
+
+### [ ] 🟡 Optik nah am S1 E2
+> „Das Auto soll dem S1 E2 quattro sehr ähnlich aussehen.“
+
+**Warum:** Die Fahrphysik orientiert sich bereits am S1 E2. Das Aussehen soll dazu passen.
+**Fertig, wenn:**
+- Die typische Silhouette erkennbar ist: kurzes Heck, lange Front mit großer Frontschürze, großer Heckflügel, ausgestellte Kotflügel.
+- Die Lackierung Weiß, Gelb und Grau beibehalten wird.
+**Hinweise:** Weiterhin **keine Logos, Markennamen oder Sponsoren-Schriftzüge** (siehe AGENTS.md). Bevor das Spiel öffentlich wird, sollte der Maintainer klären, ob eine sehr originalgetreue Nachbildung eines echten Fahrzeugs rechtlich in Ordnung ist. Hersteller schützen teils auch die Form ihrer Autos. Am besten zusammen mit „Detaillierteres Automodell“ umsetzen.
 
 ---
 
@@ -49,7 +107,6 @@ _Noch keine Einträge._
 - [x] 🔴 Cockpit-Ansicht (First Person), umschaltbar mit C
 - [x] 🔴 Realistische Fahrphysik nach den Daten des S1 E2, Lackierung in Weiß, Gelb und Grau
 - [ ] 🟡 Manuelles Schalten als Option (z. B. Q/E), Ganganzeige ist schon vorhanden
-- [ ] 🟡 Asphalt-Abschnitte auf der Strecke (μ ≈ 1,0), damit die 3,1 s auf 0–100 km/h erreichbar werden
 - [ ] 🔴 Geisterauto der eigenen Bestrunde
 - [ ] 🔴 Steuerung mit Gamepad
 - [ ] 🟡 Steuerung per Touch auf Handy und Tablet
@@ -58,7 +115,6 @@ _Noch keine Einträge._
 
 ### v0.3 – Mehr Inhalte
 - [ ] 🟡 Weitere Strecken und ein Menü zur Streckenwahl
-- [ ] 🟡 Höhenunterschiede: Hügel und Sprungkuppen
 - [ ] 🟡 Wetter und Tageszeit (Regen, Schnee, Abenddämmerung)
 - [ ] 🟢 Mehrere Autos mit unterschiedlichen Fahreigenschaften
 - [ ] 🟢 Zuschauer und mehr Streckendeko
