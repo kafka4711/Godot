@@ -78,7 +78,7 @@ _Umgesetzt in `js/posts.js`: Pfosten fliegen beim Anfahren weg, kippen, bleiben 
 - Die Pfosten beim Neustart des Rennens wieder stehen.
 **Hinweise:** Gemeint sind die Leitpfosten am Pistenrand (`World.addMarkerPosts`). Bäume und die Pfosten der Start- und Checkpoint-Tore bleiben feste Hindernisse, solange nichts anderes festgelegt ist.
 
-### [ ] 🟡 Detaillierteres Automodell
+### [x] 🟡 Detaillierteres Automodell
 > „Das Auto soll detaillierter sein, nutze eine etwas höhere Poly-Bauart.“
 
 **Warum:** Das Auto besteht bisher aus einfachen Quadern und ist das, was man im Spiel am meisten sieht.
@@ -88,7 +88,7 @@ _Umgesetzt in `js/posts.js`: Pfosten fliegen beim Anfahren weg, kippen, bleiben 
 - Die Bildrate weiterhin flüssig ist (Richtwert: Auto unter ca. 20.000 Dreiecke).
 - Die Cockpit-Ansicht weiter passt (Innenraum, freie Sicht).
 
-### [ ] 🟡 Optik nah am S1 E2
+### [x] 🟡 Optik nah am S1 E2
 > „Das Auto soll dem S1 E2 quattro sehr ähnlich aussehen.“
 
 **Warum:** Die Fahrphysik orientiert sich bereits am S1 E2. Das Aussehen soll dazu passen.

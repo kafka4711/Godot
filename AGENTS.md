@@ -27,6 +27,7 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/track.js` | Streckenverlauf, Untergründe, Baumpositionen, Minikarte (2D) | `Track`, `TRACK_DEF`, `SURFACES` |
 | `js/terrain.js` | Höhenkarte: Hügel, Pistenprofil mit Kuppen, `heightAt`/`gradientAt` | `Terrain`, `TERRAIN` |
 | `js/car.js` | Fahrphysik (in der Ebene, plus Hangabtrieb) | `Car`, `CAR`, `WORLD_SCALE`, `GRAVITY`, `NO_SLOPE` |
+| `js/carGeometry.js` | Geometrie-Helfer fürs Automodell (Profile, Extrusion mit Fase, Spiegeln, Lackierungs-Projektion) | `CarGeometry` |
 | `js/carModel.js` | 3D-Modell des Autos inkl. Cockpit-Innenraum (nur in der Cockpit-Ansicht sichtbar), übernimmt den Zustand aus `Car` | `CarModel` |
 | `js/world.js` | 3D-Szenerie: Himmel, Licht, Boden, Piste, Tore, Bäume, Berge | `World`, `makeTexture` |
 | `js/effects.js` | Staubpartikel (Shader) und Reifenspuren (InstancedMesh) | `Dust`, `SkidMarks` |
