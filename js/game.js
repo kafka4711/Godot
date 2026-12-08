@@ -251,7 +251,7 @@ class Game {
     }
 
     const near = this.track.nearest(this.car.x, this.car.y);
-    this.surface = this.track.surfaceAt(near.dist);
+    this.surface = this.track.surfaceAt(near.dist, near.index);
     this.car.update(dt, racing ? input : NO_INPUT, this.surface);
     this.handleCollisions();
 
@@ -357,7 +357,8 @@ class Game {
 
     const dustAmount = (drifting ? 1 : 0) +
       (car.speed / CAR.maxSpeed) * (this.surface === SURFACES.road ? 0.7 : 0.35);
-    if (Math.random() < dustAmount) {
+    // Auf Asphalt staubt es nicht (dust = null), dort bleiben nur Reifenspuren
+    if (this.surface.dust && Math.random() < dustAmount) {
       for (const w of wheels) this.dust.spawn(w.x, w.y, car.vx, car.vy, this.surface.dust);
     }
     this.dust.update(dt);
@@ -407,7 +408,8 @@ class Game {
       this.carModel.cockpitView(this.camPos, this.camLook, camera.up);
       // Leichtes Rütteln je nach Tempo und Untergrund
       this.shakeTime += dt;
-      const rough = this.surface === SURFACES.road ? 0.1 : this.surface === SURFACES.verge ? 0.25 : 0.4;
+      const rough = this.surface === SURFACES.asphalt ? 0.03 : this.surface === SURFACES.road ? 0.1
+        : this.surface === SURFACES.verge ? 0.25 : 0.4;
       const amp = rough * Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
       const t = this.shakeTime;
       this.camPos.y += amp * (Math.sin(t * 37) + 0.5 * Math.sin(t * 61));

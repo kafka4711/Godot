@@ -106,19 +106,19 @@ class World {
     this.scene.add(ground);
   }
 
-  /** Band entlang der Mittellinie mit der halben Breite halfWidth. */
-  ribbon(halfWidth, y, material, tileLength) {
+  /** Band entlang der Mittellinie (Stützpunkte from … to) mit der halben Breite halfWidth. */
+  ribbon(halfWidth, y, material, tileLength, from = 0, to = this.track.N) {
     const { points, N } = this.track;
     const pos = [];
     const uv = [];
     const nrm = [];
     const idx = [];
     let v = 0;
-    for (let i = 0; i <= N; i++) {
+    for (let i = from; i <= to; i++) {
       const p = points[i % N];
       const n = this.track.normalAt(i % N);
-      if (i > 0) {
-        const q = points[i - 1];
+      if (i > from) {
+        const q = points[(i - 1) % N];
         v += Math.hypot(p.x - q.x, p.y - q.y) / tileLength;
       }
       // links (−Normale) und rechts (+Normale)
@@ -127,7 +127,7 @@ class World {
       uv.push(0, v, 1, v);
       nrm.push(0, 1, 0, 0, 1, 0);
     }
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < to - from; i++) {
       const a = 2 * i;
       const b = a + 1;
       const c = a + 2;
@@ -170,11 +170,31 @@ class World {
       speckle(ctx, s, rand, 1400, ['rgba(70,100,40,0.5)', 'rgba(60,45,25,0.4)', 'rgba(170,150,110,0.4)'], 1, 4);
     }, this.aniso);
 
+    const asphalt = makeTexture(256, (ctx, s) => {
+      ctx.fillStyle = '#47494c';
+      ctx.fillRect(0, 0, s, s);
+      speckle(ctx, s, rand, 6000, ['rgba(20,20,22,0.5)', 'rgba(120,122,126,0.35)', 'rgba(70,72,76,0.5)'], 1, 2);
+      // Fahrspuren etwas dunkler und glatter gefahren
+      for (const u of [0.3, 0.7]) {
+        ctx.fillStyle = 'rgba(25,25,28,0.18)';
+        ctx.fillRect((u - 0.07) * s, 0, 0.14 * s, s);
+      }
+      // weiße Randlinien und gestrichelte Mittellinie
+      ctx.fillStyle = '#e8e8e2';
+      ctx.fillRect(0.03 * s, 0, 0.025 * s, s);
+      ctx.fillRect(0.945 * s, 0, 0.025 * s, s);
+      ctx.fillRect(0.4925 * s, 0, 0.015 * s, s * 0.5);
+    }, this.aniso);
+
     const half = track.roadWidth / 2;
     this.ribbon(half + track.vergeWidth, 0.3,
       new THREE.MeshLambertMaterial({ map: verge, side: THREE.DoubleSide }), 90);
-    this.ribbon(half, 0.6,
-      new THREE.MeshLambertMaterial({ map: gravel, side: THREE.DoubleSide }), 160);
+    const gravelMat = new THREE.MeshLambertMaterial({ map: gravel, side: THREE.DoubleSide });
+    const asphaltMat = new THREE.MeshLambertMaterial({ map: asphalt, side: THREE.DoubleSide });
+    for (const sec of track.sections) {
+      this.ribbon(half, sec.asphalt ? 0.62 : 0.6, sec.asphalt ? asphaltMat : gravelMat,
+        sec.asphalt ? 140 : 160, sec.from, sec.to);
+    }
   }
 
   /** Rot-weiße Leitpfosten entlang beider Fahrbahnränder. */

@@ -32,7 +32,7 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 - Rallyeauto mit lenkenden, drehenden Rädern, das in Kurven wankt und beim Bremsen nickt
 - Realistische Fahrphysik, orientiert an den Daten des Gruppe-B-Rallyeautos S1 E2 (siehe unten)
 - Lackierung in Weiß, Gelb und Grau
-- Drei Untergründe: Schotter, Bankett und Wiese mit unterschiedlicher Haftung
+- Vier Untergründe: Asphalt, Schotter, Bankett und Wiese mit unterschiedlicher Haftung
 - Reifenspuren und Staubwolken
 - Start-/Zielbogen, Checkpoint-Tore, Leitpfosten und Wald
 - Vier Kameraperspektiven, darunter eine Cockpit-Ansicht (First Person) mit Armaturenbrett, mitdrehendem Lenkrad, Drehzahlmesser, Tacho und Überrollkäfig

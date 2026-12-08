@@ -55,7 +55,8 @@ _Umgesetzt (noch im Browser zu bestätigen): mehr Einschlag über dem Kurvenwink
 - Die Minikarte und die Rundenwertung weiter funktionieren.
 **Hinweise:** Die Physik rechnet bisher rein in der Ebene. Eine Höhenfunktion (z. B. Rauschen plus geglättete Höhe entlang der Strecke) mit Abfrage `heightAt(x, y)` wäre der Einstieg. Steigungen sollten auch das Beschleunigen beeinflussen (Hangabtriebskraft). Fällt die Architektur-Beschreibung in AGENTS.md damit weg, bitte dort aktualisieren.
 
-### [ ] 🔴 Asphaltabschnitte auf der Strecke
+### [x] 🔴 Asphaltabschnitte auf der Strecke
+_Umgesetzt: zwei Abschnitte (6–20 % und 52–66 % der Runde) mit Randlinien und Mittellinie, μ = 1,0, dunkle Reifenspuren ohne Staub, auf der Minikarte grau markiert. Einstellbar über `TRACK_DEF.asphalt` in `js/track.js`._
 > „Baue auch Asphaltteile auf die Map statt nur Schotter.“
 
 **Warum:** Abwechslung im Untergrund (wie bei echten Mischbelag-Rallyes). Auf Asphalt wird außerdem die Werksbeschleunigung von 3,1 s auf 0–100 km/h erreichbar.

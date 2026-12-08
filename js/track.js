@@ -6,6 +6,7 @@
  * 0–100 km/h hier etwa 4 s statt der 3,1 s auf Asphalt.
  */
 const SURFACES = {
+  asphalt: { name: 'Asphalt', mu: 1.0, roll: 0.015, dust: null, skid: '#232323' },
   road:  { name: 'Schotter', mu: 0.8,  roll: 0.03, dust: '#c9ad7c', skid: '#8a6d45' },
   verge: { name: 'Bankett',  mu: 0.65, roll: 0.06, dust: '#a08a5c', skid: '#6b5a3a' },
   grass: { name: 'Wiese',    mu: 0.5,  roll: 0.1,  dust: '#6f9a4e', skid: '#3a5a26' },
@@ -15,6 +16,8 @@ const SURFACES = {
 const TRACK_DEF = {
   roadWidth: 150,
   vergeWidth: 34,
+  // Asphaltabschnitte als Anteil der Strecke [von, bis] (Rest ist Schotter)
+  asphalt: [[0.06, 0.2], [0.52, 0.66]],
   controlPoints: [
     [400, 1600], [300, 1050], [480, 560], [950, 320], [1450, 430],
     [1650, 850], [2150, 820], [2650, 420], [3050, 650], [3000, 1250],
@@ -42,6 +45,22 @@ class Track {
 
     // Checkpoints bei 25 %, 50 % und 75 % der Strecke
     this.checkpoints = [0.25, 0.5, 0.75].map((f) => Math.floor(f * this.N));
+
+    // Belag pro Stützpunkt und zusammenhängende Abschnitte [von, bis, asphalt?]
+    this.asphaltAt = new Array(this.N).fill(false);
+    for (const [from, to] of def.asphalt || []) {
+      for (let i = Math.floor(from * this.N); i <= Math.floor(to * this.N); i++) {
+        this.asphaltAt[i % this.N] = true;
+      }
+    }
+    this.sections = [];
+    let start = 0;
+    for (let i = 1; i <= this.N; i++) {
+      if (i === this.N || this.asphaltAt[i] !== this.asphaltAt[start]) {
+        this.sections.push({ from: start, to: i, asphalt: this.asphaltAt[start] });
+        start = i;
+      }
+    }
 
     this.trees = this.generateTrees(Utils.seededRandom(1337));
     this.minimap = this.renderMinimap(200);
@@ -84,9 +103,9 @@ class Track {
     return { index, dist: Math.sqrt(best) };
   }
 
-  surfaceAt(dist) {
+  surfaceAt(dist, index = 0) {
     const half = this.roadWidth / 2;
-    if (dist < half) return SURFACES.road;
+    if (dist < half) return this.asphaltAt[index] ? SURFACES.asphalt : SURFACES.road;
     if (dist < half + this.vergeWidth) return SURFACES.verge;
     return SURFACES.grass;
   }
@@ -142,6 +161,18 @@ class Track {
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 4;
     ctx.stroke();
+    // Asphaltabschnitte dunkelgrau hervorheben
+    ctx.strokeStyle = '#7d8790';
+    ctx.lineCap = 'round';
+    for (const sec of this.sections.filter((s) => s.asphalt)) {
+      ctx.beginPath();
+      for (let i = sec.from; i <= sec.to; i++) {
+        const p = this.points[i % this.N];
+        if (i === sec.from) ctx.moveTo(p.x * scale, p.y * scale);
+        else ctx.lineTo(p.x * scale, p.y * scale);
+      }
+      ctx.stroke();
+    }
     const s = this.points[0];
     ctx.fillStyle = '#f5c542';
     ctx.fillRect(s.x * scale - 3, s.y * scale - 3, 6, 6);
