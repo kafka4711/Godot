@@ -20,7 +20,7 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 | ↓ / S            | Bremsen / Rückwärts             |
 | ← → / A D        | Lenken                          |
 | Leertaste        | Handbremse (Drift)              |
-| C                | Kamera wechseln (Verfolger, weit, Motorhaube) |
+| C                | Kamera wechseln (Verfolger, weit, Cockpit, Motorhaube) |
 | R                | Zurück zum letzten Checkpoint   |
 | P / Esc          | Pause                           |
 | M                | Ton an/aus                      |
@@ -34,7 +34,7 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 - Drei Untergründe: Schotter, Bankett und Wiese mit unterschiedlichem Grip
 - Reifenspuren und Staubwolken
 - Start-/Zielbogen, Checkpoint-Tore, Leitpfosten und Wald
-- Drei Kameraperspektiven
+- Vier Kameraperspektiven, darunter eine Cockpit-Ansicht (First Person) mit Armaturenbrett, mitdrehendem Lenkrad, Drehzahlmesser, Tacho und Überrollkäfig
 - Rundenzeiten, Falschfahr-Warnung und Minikarte
 - Synthetischer Motorsound (Web Audio API)
 - Rekorde (beste Runde, bestes Rennen) werden im Browser gespeichert

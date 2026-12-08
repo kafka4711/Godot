@@ -6,9 +6,10 @@ const STORAGE_KEY = 'rallye.records';
 
 /** Kameraperspektiven, umschaltbar mit C. */
 const CAMERA_MODES = [
-  { name: 'Verfolger', dist: 95, height: 40, lookAhead: 45, lookHeight: 14 },
-  { name: 'Verfolger weit', dist: 165, height: 100, lookAhead: 60, lookHeight: 10 },
-  { name: 'Motorhaube', hood: true },
+  { name: 'Verfolger', dist: 95, height: 40, lookAhead: 45, lookHeight: 14, fov: 62, fovBoost: 14 },
+  { name: 'Verfolger weit', dist: 165, height: 100, lookAhead: 60, lookHeight: 10, fov: 62, fovBoost: 14 },
+  { name: 'Cockpit', cockpit: true, fov: 72, fovBoost: 8 },
+  { name: 'Motorhaube', hood: true, fov: 66, fovBoost: 12 },
 ];
 
 class Game {
@@ -70,6 +71,7 @@ class Game {
     this.cameraMode = 0;
     this.camHeading = 0;
     this.menuOrbit = 0;
+    this.shakeTime = 0;
     this.camPos = new THREE.Vector3();
     this.camLook = new THREE.Vector3();
     this.resetRace();
@@ -97,6 +99,7 @@ class Game {
     this.car.reset(p.x, p.y, this.track.directionAt(startIndex));
     this.camHeading = this.car.heading;
     this.snapCamera = true;
+    this.carModel.resetPose();
 
     this.lap = 1;
     this.nextCheckpoint = 0;
@@ -172,6 +175,7 @@ class Game {
     this.car.reset(p.x, p.y, this.track.directionAt(i));
     this.camHeading = this.car.heading;
     this.snapCamera = true;
+    this.carModel.resetPose();
     this.prevWheels = null;
   }
 
@@ -377,10 +381,35 @@ class Game {
       // Langsame Kamerafahrt um das Auto im Hauptmenü
       const a = this.menuOrbit;
       camera.position.set(car.x + Math.cos(a) * 130, 45, car.y + Math.sin(a) * 130);
+      camera.up.set(0, 1, 0);
       camera.lookAt(car.x, 12, car.y);
       this.snapCamera = true;
       return;
     }
+
+    const mode = CAMERA_MODES[this.cameraMode];
+    // Sichtfeld wird mit der Geschwindigkeit etwas weiter
+    const fov = mode.fov + mode.fovBoost * Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
+    camera.fov = this.snapCamera ? fov : camera.fov + (fov - camera.fov) * (1 - Math.exp(-3 * dt));
+    camera.updateProjectionMatrix();
+
+    if (mode.cockpit) {
+      // First Person: Kamera sitzt fest am Kopf des Fahrers und wankt mit der Karosserie
+      this.carModel.cockpitView(this.camPos, this.camLook, camera.up);
+      // Leichtes Rütteln je nach Tempo und Untergrund
+      this.shakeTime += dt;
+      const rough = this.surface === SURFACES.road ? 0.1 : this.surface === SURFACES.verge ? 0.25 : 0.4;
+      const amp = rough * Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
+      const t = this.shakeTime;
+      this.camPos.y += amp * (Math.sin(t * 37) + 0.5 * Math.sin(t * 61));
+      this.camPos.x += amp * 0.4 * Math.sin(t * 43);
+      this.camHeading = car.heading;
+      this.snapCamera = false;
+      camera.position.copy(this.camPos);
+      camera.lookAt(this.camLook);
+      return;
+    }
+    camera.up.set(0, 1, 0);
 
     // Kamera-Ausrichtung folgt dem Auto (beim Driften leicht Richtung Bewegung)
     let target = car.heading;
@@ -389,7 +418,6 @@ class Game {
       target += Math.atan2(Math.sin(velAngle - target), Math.cos(velAngle - target)) * 0.35;
     }
     const diff = Math.atan2(Math.sin(target - this.camHeading), Math.cos(target - this.camHeading));
-    const mode = CAMERA_MODES[this.cameraMode];
     this.camHeading += diff * (mode.hood ? 1 : 1 - Math.exp(-4 * dt));
     if (this.snapCamera) this.camHeading = target;
 
@@ -417,14 +445,11 @@ class Game {
 
     camera.position.copy(this.camPos);
     camera.lookAt(this.camLook);
-
-    // Sichtfeld wird mit der Geschwindigkeit etwas weiter
-    const fov = 62 + 14 * Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
-    camera.fov += (fov - camera.fov) * (1 - Math.exp(-3 * dt));
-    camera.updateProjectionMatrix();
   }
 
   render(dt) {
+    const cockpit = this.state !== 'menu' && CAMERA_MODES[this.cameraMode].cockpit === true;
+    this.carModel.setCockpitView(cockpit);
     this.carModel.update(this.car, this.state === 'paused' ? 0 : dt);
     this.updateCamera(this.state === 'paused' ? 0 : dt);
     this.world.followSun(this.car.x, this.car.y);

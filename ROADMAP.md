@@ -43,9 +43,10 @@ _Noch keine Einträge._
 - [x] 3D-Strecke mit Schotter, Bankett und Wiese
 - [x] Driftphysik und Handbremse
 - [x] 3 Runden, Checkpoints, Rundenzeiten, Rekorde
-- [x] Drei Kameraperspektiven, Minikarte, Motorsound
+- [x] Kameraperspektiven, Minikarte, Motorsound
 
 ### v0.2 – Mehr Spielspaß
+- [x] 🔴 Cockpit-Ansicht (First Person), umschaltbar mit C
 - [ ] 🔴 Geisterauto der eigenen Bestrunde
 - [ ] 🔴 Steuerung mit Gamepad
 - [ ] 🟡 Steuerung per Touch auf Handy und Tablet

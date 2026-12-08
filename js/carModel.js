@@ -95,8 +95,108 @@ class CarModel {
       }
     });
 
+    // Innenraum erst nach dem Schattendurchlauf anlegen: er wirft keine Schatten
+    this.buildInterior(paint, black);
+
     this.roll = 0;
     this.pitch = 0;
+    this.tmpQuat = new THREE.Quaternion();
+  }
+
+  /**
+   * Cockpit für die First-Person-Ansicht. Fahrer sitzt links (lokal −Z).
+   * Die Fahrgastzelle ist von innen unsichtbar (Rückseiten werden nicht
+   * gezeichnet), daher reicht es, Armaturenbrett, Lenkrad, A-Säulen und
+   * Überrollkäfig hinzuzufügen.
+   */
+  buildInterior(paint, black) {
+    const interior = new THREE.Group();
+    interior.visible = false;
+    this.body.add(interior);
+    this.interior = interior;
+
+    const dash = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
+    const cage = new THREE.MeshPhongMaterial({ color: 0xd8d8d8, shininess: 70 });
+    const add = (geo, mat, x, y, z, parent = interior) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      parent.add(m);
+      return m;
+    };
+
+    // Armaturenbrett mit Hutze über den Instrumenten
+    add(new THREE.BoxGeometry(4, 3, 19), dash, 7, 16, 0);
+    add(new THREE.BoxGeometry(3, 1.6, 6), dash, 6.6, 18.1, -4.5);
+
+    // Instrumente (Drehzahlmesser und Tacho) als Kreisflächen, zum Fahrer gedreht
+    this.gauges = [];
+    for (const z of [-6, -3]) {
+      const face = add(new THREE.CircleGeometry(1.1, 20),
+        new THREE.MeshBasicMaterial({ color: 0x111111 }), 4.95, 16.9, z);
+      face.rotation.y = -Math.PI / 2;
+      const needle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 0.12),
+        new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
+      needle.geometry.translate(0, 0.45, 0);
+      const pivot = new THREE.Group();
+      pivot.position.set(4.9, 16.9, z);
+      pivot.add(needle);
+      interior.add(pivot);
+      this.gauges.push(pivot);
+    }
+
+    // A-Säulen (leicht nach hinten geneigt)
+    for (const z of [-9.4, 9.4]) {
+      const pillar = add(new THREE.BoxGeometry(1.2, 9.5, 1.2), black, 6.2, 18.8, z);
+      pillar.rotation.z = 0.45;
+    }
+    // Rahmen oben an der Windschutzscheibe
+    add(new THREE.BoxGeometry(1.2, 1.2, 19.5), black, 4.2, 22.9, 0);
+
+    // Innenspiegel
+    add(new THREE.BoxGeometry(0.6, 1.3, 4), dash, 3.8, 21.8, 0);
+    add(new THREE.BoxGeometry(0.3, 1.1, 3.6), new THREE.MeshBasicMaterial({ color: 0x9fb4c8 }), 3.45, 21.8, 0);
+
+    // Überrollkäfig
+    for (const z of [-9, 9]) add(new THREE.BoxGeometry(18.2, 0.8, 0.8), cage, -4.9, 22.6, z);
+    add(new THREE.BoxGeometry(0.8, 0.8, 18), cage, -13, 22.6, 0);
+    const diag = add(new THREE.BoxGeometry(0.8, 0.8, 24), cage, -13, 18.6, 0);
+    diag.rotation.x = 0.35;
+
+    // Lenkrad: Neigung (tilt) → Drehung um die Lenksäule (spin)
+    const tilt = new THREE.Group();
+    tilt.position.set(2.2, 16.3, -4.5);
+    tilt.rotation.z = -0.35;   // Lenksäule steigt zum Fahrer hin an
+    interior.add(tilt);
+    const spin = new THREE.Group();
+    tilt.add(spin);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(3, 0.42, 8, 28), black);
+    rim.rotation.y = Math.PI / 2;
+    spin.add(rim);
+    add(new THREE.BoxGeometry(0.6, 0.7, 5.6), dash, 0, 0, 0, spin);       // Querspeiche
+    add(new THREE.BoxGeometry(0.6, 3, 0.7), dash, 0, -1.5, 0, spin);      // untere Speiche
+    add(new THREE.BoxGeometry(0.7, 0.8, 0.8), paint, 0, 2.95, 0, spin);   // Markierung oben
+    add(new THREE.CylinderGeometry(0.6, 0.6, 6, 8), dash, 3, 0, 0, tilt).rotation.z = Math.PI / 2;
+    this.steeringWheel = spin;
+  }
+
+  /** Wanken/Nicken sofort zurücksetzen (nach Reset oder Neustart). */
+  resetPose() {
+    this.roll = 0;
+    this.pitch = 0;
+    this.body.rotation.set(0, 0, 0);
+  }
+
+  setCockpitView(active) {
+    this.interior.visible = active;
+  }
+
+  /** Augenpunkt des Fahrers und Blickziel in Weltkoordinaten. */
+  cockpitView(eyeOut, lookOut, upOut) {
+    this.root.updateMatrixWorld(true);
+    this.body.localToWorld(eyeOut.copy(CarModel.EYE));
+    this.body.localToWorld(lookOut.copy(CarModel.LOOK));
+    this.body.getWorldQuaternion(this.tmpQuat);
+    upOut.set(0, 1, 0).applyQuaternion(this.tmpQuat);
   }
 
   static numberTexture(text) {
@@ -133,5 +233,20 @@ class CarModel {
     this.roll += (targetRoll - this.roll) * k;
     this.pitch += (targetPitch - this.pitch) * k;
     this.body.rotation.set(this.roll, 0, this.pitch);
+
+    if (this.interior.visible) {
+      this.steeringWheel.rotation.x = car.steer * 2.2;
+      const speedRatio = Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
+      const gears = 5;
+      const gear = Math.min(gears - 1, Math.floor(speedRatio * gears));
+      const rpm = 0.25 + (speedRatio * gears - gear) * 0.7;
+      // Zeiger laufen von links unten (−135°) im Uhrzeigersinn nach rechts unten
+      this.gauges[0].rotation.x = -2.35 + rpm * 4.2;
+      this.gauges[1].rotation.x = -2.35 + speedRatio * 4.7;
+    }
   }
 }
+
+// Augenpunkt (Kopf des Fahrers) und Blickziel, lokal zur Karosserie
+CarModel.EYE = new THREE.Vector3(-3.5, 21.3, -4.5);
+CarModel.LOOK = new THREE.Vector3(80, 16.5, -4.5);

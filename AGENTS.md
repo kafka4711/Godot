@@ -26,7 +26,7 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/input.js` | Tastatur, Abfrage pro Frame | `Input`, `NO_INPUT`, `GAME_KEYS` |
 | `js/track.js` | Streckenverlauf, Untergründe, Baumpositionen, Minikarte (2D) | `Track`, `TRACK_DEF`, `SURFACES` |
 | `js/car.js` | Fahrphysik (2D) | `Car`, `CAR` |
-| `js/carModel.js` | 3D-Modell des Autos, übernimmt den Zustand aus `Car` | `CarModel` |
+| `js/carModel.js` | 3D-Modell des Autos inkl. Cockpit-Innenraum (nur in der Cockpit-Ansicht sichtbar), übernimmt den Zustand aus `Car` | `CarModel` |
 | `js/world.js` | 3D-Szenerie: Himmel, Licht, Boden, Piste, Tore, Bäume, Berge | `World`, `makeTexture` |
 | `js/effects.js` | Staubpartikel (Shader) und Reifenspuren (InstancedMesh) | `Dust`, `SkidMarks` |
 | `js/audio.js` | Synthetischer Motorsound (Web Audio) | `EngineSound` |
