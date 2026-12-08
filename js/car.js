@@ -23,7 +23,7 @@ const CAR = {
 
   // Masse und Geometrie
   mass: 1170,            // kg: 1090 kg + Fahrer
-  inertia: 1650,         // kg·m², Trägheitsmoment um die Hochachse
+  inertia: 1450,         // kg·m², Trägheitsmoment um die Hochachse (≈ m·a·b, kurzer Radstand)
   wheelbase: 2.224,      // m
   cgToFront: 1.07,       // m, Schwerpunkt → Vorderachse
   cgHeight: 0.45,        // m
@@ -48,7 +48,8 @@ const CAR = {
   shiftUpRpm: 7900,
   shiftDownRpm: 4200,
   shiftTime: 0.12,       // s ohne Antrieb beim Schalten
-  frontDriveShare: 0.45, // Antriebsverteilung vorne/hinten
+  frontDriveShare: 0.38, // Antriebsverteilung vorne/hinten (hecklastig: mit Gas eindrehen)
+  minLongShareRear: 0.45, // Mindestanteil der Haftung für Antrieb hinten, auch in voller Kurvenfahrt
 
   // Bremsen und Widerstände
   brakeForce: 15000,     // N gesamt (wird durch die Haftung begrenzt)
@@ -59,12 +60,15 @@ const CAR = {
 
   // Lenkung (Radeinschlag in rad)
   maxSteer: 0.6,
-  steerRate: 2.4,
-  steerReturn: 4.0,
+  steerRate: 3.6,
+  steerReturn: 5.0,
+  steerSlipMargin: 0.22, // zusätzlicher Einschlag über den kinematischen Kurvenwinkel hinaus
   steeringRatio: 9,      // Lenkrad zu Radeinschlag (für die Cockpit-Anzeige)
 
-  // Reifen (vereinfachte Pacejka-Formel: F = μ·Fz·sin(C·atan(B·α)))
-  tireB: 10,
+  // Reifen (vereinfachte Pacejka-Formel: F = μ·Fz·sin(C·atan(B·α))).
+  // Hinten etwas weicher: das Heck kommt leichter, das Auto dreht williger ein.
+  tireBFront: 10,
+  tireBRear: 8,
   tireC: 1.45,
 };
 
@@ -185,8 +189,8 @@ class Car {
   }
 
   /** Seitenkraft eines Reifens (positiv = nach rechts) für Schräglaufwinkel alpha. */
-  static lateralForce(alpha, maxForce) {
-    return -maxForce * Math.sin(CAR.tireC * Math.atan(CAR.tireB * alpha));
+  static lateralForce(alpha, maxForce, stiffness) {
+    return -maxForce * Math.sin(CAR.tireC * Math.atan(stiffness * alpha));
   }
 
   step(h, input, surface) {
@@ -209,7 +213,7 @@ class Car {
     const speed = Math.hypot(u, w);
 
     // --- Lenkung: maximaler Einschlag sinkt mit dem Tempo (bleibt nahe am Haftlimit)
-    const limit = Math.min(CAR.maxSteer, Math.atan((L * mu * GRAVITY) / Math.max(u * u, 1)) + 0.16);
+    const limit = Math.min(CAR.maxSteer, Math.atan((L * mu * GRAVITY) / Math.max(u * u, 1)) + CAR.steerSlipMargin);
     const target = input.steer * limit;
     const returning = Math.abs(target) < Math.abs(this.steerAngle) ||
       Math.sign(target) !== Math.sign(this.steerAngle);
@@ -265,7 +269,7 @@ class Car {
     // letzten Teilschritts übrig lässt (mindestens 30 %, damit man aus dem
     // Drift herausbeschleunigen kann)
     const capF = Math.max(0.3 * maxF, Math.sqrt(Math.max(0, maxF * maxF - this.fyFPrev * this.fyFPrev))) * 0.98;
-    const capR = Math.max(0.3 * maxR, Math.sqrt(Math.max(0, maxR * maxR - this.fyRPrev * this.fyRPrev))) * 0.98;
+    const capR = Math.max(CAR.minLongShareRear * maxR, Math.sqrt(Math.max(0, maxR * maxR - this.fyRPrev * this.fyRPrev))) * 0.98;
     fxF = Utils.clamp(fxF, -capF, capF);
     fxR = Utils.clamp(fxR, -capR, capR);
 
@@ -277,7 +281,7 @@ class Car {
     const vLongF = u * cosD + wF * sinD;
     const vLatF = -u * sinD + wF * cosD;
     const alphaF = Math.atan2(vLatF, Math.max(Math.abs(vLongF), 2));
-    const fyF = Car.lateralForce(alphaF, latMaxF);
+    const fyF = Car.lateralForce(alphaF, latMaxF, CAR.tireBFront);
 
     const wR = w - r * b;
     let fyR;
@@ -289,7 +293,7 @@ class Car {
       fyR = -wR * k;
     } else {
       const alphaR = Math.atan2(wR, Math.max(Math.abs(u), 2));
-      fyR = Car.lateralForce(alphaR, latMaxR);
+      fyR = Car.lateralForce(alphaR, latMaxR, CAR.tireBRear);
     }
     this.fyFPrev = fyF;
     this.fyRPrev = fyR;

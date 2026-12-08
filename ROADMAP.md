@@ -33,7 +33,8 @@ _Noch offen – hier trägt der Maintainer seine Vision ein._
 **Hinweise:** (optional) Ideen, Beispiele, was auf keinen Fall passieren soll
 -->
 
-### [ ] 🔴 Lenkung auf Schotter direkter machen
+### [x] 🔴 Lenkung auf Schotter direkter machen
+_Umgesetzt (noch im Browser zu bestätigen): mehr Einschlag über dem Kurvenwinkel, schnellere Lenkung, geringere Gierträgheit, hecklastigere Kraftverteilung (38/62), weichere Hinterreifen und mehr Antriebsreserve hinten in der Kurve._
 > „Das Auto lässt sich zu schwer auf dem Untergrund lenken, dafür dass es sich um ein allradbetriebenes Fahrzeug handelt.“
 
 **Warum:** Ein Allrad-Rallyeauto soll sich auf Schotter willig einlenken und mit Gas durch die Kurve ziehen lassen. Im Moment fühlt es sich träge an.
