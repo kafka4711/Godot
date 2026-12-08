@@ -79,13 +79,36 @@ class Terrain {
     }
   }
 
+  /**
+   * Pistenhöhe an (x, z), linear entlang des Streckenabschnitts interpoliert
+   * (ohne Interpolation entstünde eine Treppe mit ca. 13 Einheiten Stufenbreite).
+   */
+  trackHeightAt(x, z, i) {
+    const { points, N } = this.track;
+    const project = (j) => {
+      const p = points[j];
+      const q = points[(j + 1) % N];
+      const dx = q.x - p.x;
+      const dz = q.y - p.y;
+      return ((x - p.x) * dx + (z - p.y) * dz) / (dx * dx + dz * dz || 1);
+    };
+    let j = i;
+    let t = project(j);
+    if (t < 0) {
+      j = (i - 1 + N) % N;
+      t = project(j);
+    }
+    t = Utils.clamp(t, 0, 1);
+    return this.trackHeights[j] + (this.trackHeights[(j + 1) % N] - this.trackHeights[j]) * t;
+  }
+
   /** Höhe aus Streckennähe und freiem Gelände; gibt auch die Absenkung unter der Piste zurück. */
   computeHeight(x, z) {
     const { track } = this;
     const near = track.nearest(x, z);
     const band = track.roadWidth / 2 + track.vergeWidth;
     const w = smoothstep(band + TERRAIN.blendStart, band + TERRAIN.blendEnd, near.dist);
-    let h = Utils.lerp(this.trackHeights[near.index], this.freeHeight(x, z, near.dist), w);
+    let h = Utils.lerp(this.trackHeightAt(x, z, near.index), this.freeHeight(x, z, near.dist), w);
 
     // Am Rand des Rasters weich auf 0 auslaufen
     const edge = Math.min(x - this.x0, this.x1 - x, z - this.z0, this.z1 - z);

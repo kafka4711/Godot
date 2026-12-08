@@ -234,11 +234,26 @@ class Game {
         this.landingShake = Utils.clamp(impact / 150, 0, 1.5);
       }
     } else {
-      const ballistic = car.z + car.vz * dt - 0.5 * g * dt * dt;
-      if (ground < ballistic - 1.0) {
+      // Abheben, wenn die Krümmung der Fahrbahn (2. Ableitung entlang der
+      // Fahrtrichtung, gemessen über ± zwei Rasterzellen) so stark nach unten
+      // geht, dass v²·|h''| die Schwerkraft übersteigt – unabhängig von der Bildrate.
+      const v = car.speed;
+      const L = TERRAIN.cell * 2;
+      let launch = false;
+      let hf = ground;
+      let hb = ground;
+      if (v > 1) {
+        const ux = car.vx / v;
+        const uy = car.vy / v;
+        hf = this.terrain.heightAt(car.x + ux * L, car.y + uy * L);
+        hb = this.terrain.heightAt(car.x - ux * L, car.y - uy * L);
+        const curvature = (hf - 2 * ground + hb) / (L * L);
+        launch = -curvature * v * v > g;
+      }
+      if (launch) {
         car.airborne = true;
-        car.z = ballistic;
-        car.vz -= g * dt;
+        car.z = ground;
+        car.vz = ((hf - hb) / (2 * L)) * v;   // senkrechte Geschwindigkeit entlang der Rampe
       } else {
         car.vz = (ground - car.z) / dt;
         car.z = ground;
@@ -489,7 +504,8 @@ class Game {
       this.carModel.cockpitView(this.camPos, this.camLook, camera.up);
       // Leichtes Rütteln je nach Tempo und Untergrund
       this.shakeTime += dt;
-      const rough = this.surface === SURFACES.asphalt ? 0.03 : this.surface === SURFACES.road ? 0.1
+      const rough = this.surface === SURFACES.air ? 0
+        : this.surface === SURFACES.asphalt ? 0.03 : this.surface === SURFACES.road ? 0.1
         : this.surface === SURFACES.verge ? 0.25 : 0.4;
       const amp = rough * Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
       const t = this.shakeTime;

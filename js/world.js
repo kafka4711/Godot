@@ -343,10 +343,12 @@ class World {
     trees.forEach((t, i) => {
       const h = t.r * 4.2;
       const ground = this.terrain.heightAt(t.x, t.y);
-      // Stamm reicht 3 Einheiten in den Boden (am Hang kein Schweben)
-      d.position.set(t.x, ground - 3, t.y);
+      // Stamm reicht je nach Hangneigung tiefer in den Boden (am Hang kein Schweben)
+      const gr = this.terrain.gradientAt(t.x, t.y);
+      const sink = 1 + Math.hypot(gr.x, gr.y) * t.r * 1.3 * 0.25;
+      d.position.set(t.x, ground - sink, t.y);
       d.rotation.set(0, t.rot, 0);
-      d.scale.set(t.r * 1.3, h * 0.35 + 3, t.r * 1.3);
+      d.scale.set(t.r * 1.3, h * 0.35 + sink, t.r * 1.3);
       d.updateMatrix();
       trunks.setMatrixAt(i, d.matrix);
 

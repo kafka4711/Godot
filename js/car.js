@@ -66,9 +66,11 @@ const CAR = {
   steeringRatio: 9,      // Lenkrad zu Radeinschlag (für die Cockpit-Anzeige)
 
   // Reifen (vereinfachte Pacejka-Formel: F = μ·Fz·sin(C·atan(B·α))).
-  // Hinten etwas weicher: das Heck kommt leichter, das Auto dreht williger ein.
-  tireBFront: 10,
-  tireBRear: 8,
+  // Vorne etwas weicher als hinten: leicht untersteuernd und bei hohem Tempo
+  // stabil (mit weicheren Hinterreifen würde das Auto ab ca. 115 km/h instabil).
+  // Das willige Einlenken kommt aus Lenkung, Gierträgheit und Kraftverteilung.
+  tireBFront: 9.5,
+  tireBRear: 10,
   tireC: 1.45,
 };
 

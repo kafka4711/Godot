@@ -8,6 +8,7 @@ const POST = {
   bounce: 0.3,
   groundFriction: 0.7,
   restSpeed: 8,         // darunter bleibt ein Pfosten liegen (Einheiten/s)
+  sink: 1.5,            // so tief steckt ein Pfosten im Boden (> Absenkung TERRAIN.roadDip)
 };
 
 /**
@@ -56,7 +57,7 @@ class MarkerPosts {
   reset() {
     for (const p of this.posts) {
       p.state = 'standing';
-      p.pos.set(p.baseX, this.groundAt(p.baseX, p.baseZ) + POST.height / 2, p.baseZ);
+      p.pos.set(p.baseX, this.groundAt(p.baseX, p.baseZ) + POST.height / 2 - POST.sink, p.baseZ);
       p.vel.set(0, 0, 0);
       p.spin.set(0, 0, 0);
       p.quat.identity();
