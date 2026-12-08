@@ -37,7 +37,7 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(62, 1, 1, 9000);
     this.world = new World(this.scene, this.track, this.renderer);
     this.colliders = this.track.trees.map((t) => ({ x: t.x, y: t.y, r: t.r * 0.8 }))
-      .concat(this.world.gatePosts, this.world.markerPosts);
+      .concat(this.world.gatePosts);
 
     this.carModel = new CarModel();
     this.scene.add(this.carModel.root);
@@ -116,6 +116,7 @@ class Game {
 
     this.dust.clear();
     this.skids.clear();
+    this.world.markerPosts.reset();
     this.prevWheels = null;
   }
 
@@ -254,6 +255,7 @@ class Game {
     this.surface = this.track.surfaceAt(near.dist, near.index);
     this.car.update(dt, racing ? input : NO_INPUT, this.surface);
     this.handleCollisions();
+    this.world.markerPosts.update(dt, this.car);
 
     if (racing) {
       this.updateProgress(this.track.nearest(this.car.x, this.car.y));

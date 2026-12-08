@@ -32,7 +32,6 @@ class World {
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.rand = Utils.seededRandom(4242);
     this.gatePosts = [];   // Kollisionskreise der Torpfosten
-    this.markerPosts = []; // Kollisionskreise der Leitpfosten
 
     this.addSkyAndLights();
     this.addGround();
@@ -207,24 +206,8 @@ class World {
       const n = track.normalAt(i);
       for (const s of [-1, 1]) spots.push({ x: p.x + n.x * off * s, z: p.y + n.y * off * s });
     }
-    this.markerPosts = spots.map((s) => ({ x: s.x, y: s.z, r: 1.5 }));
-    const geo = new THREE.BoxGeometry(2.5, 14, 2.5);
-    geo.translate(0, 7, 0);
-    const post = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xf4f4f4 }), spots.length);
-    const capGeo = new THREE.BoxGeometry(2.7, 3, 2.7);
-    capGeo.translate(0, 12, 0);
-    const cap = new THREE.InstancedMesh(capGeo, new THREE.MeshLambertMaterial({ color: 0xd7261e }), spots.length);
-    const m = new THREE.Matrix4();
-    spots.forEach((s, i) => {
-      m.makeTranslation(s.x, 0, s.z);
-      post.setMatrixAt(i, m);
-      cap.setMatrixAt(i, m);
-    });
-    for (const mesh of [post, cap]) {
-      mesh.castShadow = true;
-      mesh.frustumCulled = false;
-      this.scene.add(mesh);
-    }
+    // Umfahrbar: Treffer und Flugphase berechnet MarkerPosts (js/posts.js)
+    this.markerPosts = new MarkerPosts(this.scene, spots);
   }
 
   addStartLine() {

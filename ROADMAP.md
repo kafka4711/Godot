@@ -66,7 +66,8 @@ _Umgesetzt: zwei Abschnitte (6–20 % und 52–66 % der Runde) mit Randlinien un
 - Auf Asphalt dunkle Reifenspuren statt Staub entstehen.
 - Der Übergang zwischen den Belägen sauber aussieht.
 
-### [ ] 🟡 Leitpfosten umfahrbar machen
+### [x] 🟡 Leitpfosten umfahrbar machen
+_Umgesetzt in `js/posts.js`: Pfosten fliegen beim Anfahren weg, kippen, bleiben liegen und stehen beim Neustart wieder. Das Auto verliert pro Treffer 1,5 % Tempo._
 > „Die Poller müssen beweglich sein, wenn wir reinfahren.“
 
 **Warum:** Rot-weiße Leitpfosten sind nachgiebig. Ein harter Stopp wie an einem Baum fühlt sich falsch an.
