@@ -37,10 +37,17 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 ### Koordinaten
 
 - 2D-Physik `(x, y)` entspricht in 3D `(x, 0, y)`. Die Y-Achse in 3D zeigt nach oben.
-- 1 Einheit ≈ 1 Pixel der alten 2D-Version. Das Auto ist 44 × 24 Einheiten groß, die Piste 150 breit.
+- Maßstab: **1 Meter = `WORLD_SCALE` (10,5) Welt-Einheiten.** Die Piste ist 150 Einheiten (≈ 14 m) breit.
 - Fahrtrichtung `heading`: vorne = `(cos h, sin h)`, rechts = `(-sin h, cos h)`. Ein größerer Winkel bedeutet eine Rechtskurve.
 - 3D-Objekte entlang der Fahrtrichtung: `rotation.y = -heading`. Lokal gilt +X = vorne, +Z = rechts.
-- Geschwindigkeit in km/h = Einheiten/s × `CAR.kmhFactor` (0,3).
+
+### Fahrphysik (`car.js`)
+
+- Die Fahrzeugdaten orientieren sich am Gruppe-B-Rallyeauto S1 E2 (1985): 1090 kg, ca. 350 kW, ca. 480 Nm, Allrad, 6 Gänge, Radstand 2224 mm. Die Werte stehen kommentiert in `CAR`. Physikwerte sind dort in **SI-Einheiten** (m, kg, s, N) angegeben. Erst beim Schreiben von `x`, `y`, `vx` und `vy` wird in Welt-Einheiten umgerechnet.
+- Modell: Einspurmodell mit Gierbewegung, Reifenseitenkräften nach vereinfachter Pacejka-Formel, Reibkreis, dynamischer Achslastverteilung, Drehmomentkurve mit Turboloch, Automatikgetriebe und Handbremse (blockierte Hinterräder). Gerechnet wird in festen Teilschritten von 1/240 s.
+- Der Untergrund wirkt nur über `SURFACES[...].mu` (Haftreibung) und `.roll` (Rollwiderstand).
+- Tuning-Ziele, die nach jeder Physikänderung noch stimmen müssen: 0–100 km/h auf Schotter etwa 4 s (auf Asphalt wären es mit μ ≈ 1,0 etwa 3,1 s), Höchstgeschwindigkeit etwa 215 km/h, kein Aufschaukeln oder Zittern im Stand.
+- Keine echten Marken- oder Sponsorennamen und keine Logos im Spiel. Die Lackierung (Weiß mit Gelb und Grau) ist eigenständig gestaltet.
 
 ### Spielzustände (`game.js`)
 

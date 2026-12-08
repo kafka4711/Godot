@@ -30,14 +30,30 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 
 - 3D-Grafik mit Echtzeit-Schatten, Nebel und Bergpanorama
 - Rallyeauto mit lenkenden, drehenden Rädern, das in Kurven wankt und beim Bremsen nickt
-- Driftphysik mit Längs- und Seitenhaftung
-- Drei Untergründe: Schotter, Bankett und Wiese mit unterschiedlichem Grip
+- Realistische Fahrphysik, orientiert an den Daten des Gruppe-B-Rallyeautos S1 E2 (siehe unten)
+- Lackierung in Weiß, Gelb und Grau
+- Drei Untergründe: Schotter, Bankett und Wiese mit unterschiedlicher Haftung
 - Reifenspuren und Staubwolken
 - Start-/Zielbogen, Checkpoint-Tore, Leitpfosten und Wald
 - Vier Kameraperspektiven, darunter eine Cockpit-Ansicht (First Person) mit Armaturenbrett, mitdrehendem Lenkrad, Drehzahlmesser, Tacho und Überrollkäfig
 - Rundenzeiten, Falschfahr-Warnung und Minikarte
 - Synthetischer Motorsound (Web Audio API)
 - Rekorde (beste Runde, bestes Rennen) werden im Browser gespeichert
+
+## Fahrzeug und Physik
+
+Die Fahrphysik orientiert sich an den Daten des S1 E2 aus der Gruppe B (1985):
+
+| Wert | Im Spiel |
+|---|---|
+| Gewicht | 1090 kg + Fahrer |
+| Motor | 2,1-l-Fünfzylinder-Turbo, ca. 350 kW (≈ 480 PS) bei 8000/min, ca. 480 Nm |
+| Antrieb | Allrad (45 % vorne / 55 % hinten), 6 Gänge, automatisch geschaltet |
+| Radstand | 2224 mm |
+| 0–100 km/h | ca. 3,1 s auf Asphalt, im Spiel auf Schotter ca. 4 s |
+| Höchstgeschwindigkeit | ca. 215 km/h (Rallye-Übersetzung) |
+
+Das Modell berechnet Reifenkräfte über Schräglaufwinkel, die Achslastverlagerung beim Bremsen und Beschleunigen, das Turboloch und den Reibkreis. Volle Beschleunigung kostet Seitenhaftung. Die Handbremse blockiert die Hinterräder für enge Kehren. Getriebeübersetzungen und Reifenwerte sind plausible Schätzungen.
 
 ## Projektstruktur
 

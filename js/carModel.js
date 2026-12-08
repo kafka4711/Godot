@@ -14,8 +14,10 @@ class CarModel {
     const W = CAR.width;
     const R = CAR.wheelRadius;
 
-    const paint = new THREE.MeshPhongMaterial({ color: 0xd7261e, shininess: 80, specular: 0x444444 });
-    const white = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 60 });
+    // Klassische Gruppe-B-Lackierung: weiße Grundfarbe mit gelben und grauen Streifen
+    const paint = new THREE.MeshPhongMaterial({ color: 0xf4f4f0, shininess: 80, specular: 0x444444 });
+    const yellow = new THREE.MeshPhongMaterial({ color: 0xf2c21b, shininess: 70, specular: 0x333333 });
+    const grey = new THREE.MeshPhongMaterial({ color: 0x6b7177, shininess: 60, specular: 0x333333 });
     const glass = new THREE.MeshPhongMaterial({ color: 0x1d2b3a, shininess: 120, specular: 0x8899aa });
     const black = new THREE.MeshLambertMaterial({ color: 0x151515 });
     const light = new THREE.MeshBasicMaterial({ color: 0xfff6b0 });
@@ -32,14 +34,19 @@ class CarModel {
     box(L, 9, W, paint, 0, 10, 0);                 // Unterbau
     box(L * 0.32, 3, W - 2, paint, L * 0.3, 15.2, 0);  // Motorhaube (leicht erhöht)
     box(22, 9, W - 4, glass, -3, 18.5, 0);          // Fahrgastzelle mit Scheiben
-    box(19, 1.6, W - 5, paint, -4, 23.6, 0);        // Dach
-    box(L + 0.2, 0.4, 5, white, 0, 14.75, 0);       // Rallyestreifen Haube/Heck
-    box(19.2, 0.4, 5, white, -4, 24.5, 0);          // Rallyestreifen Dach
+    box(19, 1.6, W - 5, grey, -4, 23.6, 0);         // Dach (grau)
+    box(L + 0.3, 3.2, W + 0.3, yellow, 0, 8, 0);    // gelbes Band unten rundum
+    box(L + 0.3, 1.2, W + 0.3, grey, 0, 10.3, 0);   // graue Zierlinie darüber
+    box(L * 0.32 + 0.2, 0.4, 6, yellow, L * 0.3, 16.9, 0);  // Haubenstreifen gelb
+    for (const z of [-3.6, 3.6]) {
+      box(L * 0.32 + 0.2, 0.42, 1.2, grey, L * 0.3, 16.9, z); // graue Kanten
+    }
+    box(19.2, 0.4, 6, yellow, -4, 24.5, 0);         // Dachstreifen gelb
     box(2, 6, W + 0.4, black, L / 2, 8, 0);         // Frontschürze
     box(2, 5, W + 0.4, black, -L / 2, 8, 0);        // Heckschürze
 
-    // Heckspoiler
-    box(5, 1.2, W - 1, paint, -L / 2 + 2, 21, 0);
+    // Heckspoiler (gelb)
+    box(5, 1.2, W - 1, yellow, -L / 2 + 2, 21, 0);
     box(2, 6, 1.2, black, -L / 2 + 2, 17.5, -7);
     box(2, 6, 1.2, black, -L / 2 + 2, 17.5, 7);
 
@@ -59,10 +66,10 @@ class CarModel {
     const numberTex = CarModel.numberTexture('7');
     for (const side of [-1, 1]) {
       const plate = new THREE.Mesh(
-        new THREE.PlaneGeometry(11, 7),
+        new THREE.PlaneGeometry(8, 5),
         new THREE.MeshBasicMaterial({ map: numberTex })
       );
-      plate.position.set(-1, 10, side * (W / 2 + 0.05));
+      plate.position.set(-0.5, 11.4, side * (W / 2 + 0.25));
       plate.rotation.y = side === 1 ? 0 : Math.PI;
       this.body.add(plate);
     }
@@ -76,7 +83,10 @@ class CarModel {
 
     this.wheels = [];
     this.frontPivots = [];
-    for (const [x, z] of [[L * 0.3, -W / 2 + 1], [L * 0.3, W / 2 - 1], [-L * 0.32, -W / 2 + 1], [-L * 0.32, W / 2 - 1]]) {
+    // Radstand 2224 mm im Weltmaßstab, Schwerpunkt wie in CAR.cgToFront
+    const xF = CAR.cgToFront * WORLD_SCALE;
+    const xR = -(CAR.wheelbase - CAR.cgToFront) * WORLD_SCALE;
+    for (const [x, z] of [[xF, -W / 2 + 1], [xF, W / 2 - 1], [xR, -W / 2 + 1], [xR, W / 2 - 1]]) {
       const pivot = new THREE.Group();
       pivot.position.set(x, R, z);
       const wheel = new THREE.Group();
@@ -96,7 +106,7 @@ class CarModel {
     });
 
     // Innenraum erst nach dem Schattendurchlauf anlegen: er wirft keine Schatten
-    this.buildInterior(paint, black);
+    this.buildInterior(yellow, black);
 
     this.roll = 0;
     this.pitch = 0;
@@ -204,12 +214,10 @@ class CarModel {
     c.width = 128;
     c.height = 80;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#d7261e';
+    ctx.fillStyle = '#f2c21b';
     ctx.fillRect(0, 0, 128, 80);
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(64, 40, 44, 34, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(7, 7, 114, 66);
     ctx.fillStyle = '#000';
     ctx.font = 'bold 56px sans-serif';
     ctx.textAlign = 'center';
@@ -223,26 +231,27 @@ class CarModel {
     this.root.position.set(car.x, 0, car.y);
     this.root.rotation.y = -car.heading;
 
-    for (const p of this.frontPivots) p.rotation.y = -car.steer * 0.45;
-    for (const w of this.wheels) w.rotation.z -= (car.vF / CAR.wheelRadius) * dt;
+    for (const p of this.frontPivots) p.rotation.y = -car.steerAngle;
+    // Räder drehen beim Durchdrehen sichtbar schneller
+    const spin = car.wheelspin ? Math.max(Math.abs(car.vF), 250) * Math.sign(car.vF || 1) : car.vF;
+    for (const w of this.wheels) w.rotation.z -= (spin / CAR.wheelRadius) * dt;
 
-    // Wanken in Kurven (Fliehkraft) und Nicken beim Beschleunigen/Bremsen
-    const targetRoll = Utils.clamp(-car.yawRate * car.vF * 0.00011, -0.09, 0.09);
-    const targetPitch = Utils.clamp(car.accelF * 0.00009, -0.05, 0.05);
+    // Wanken in Kurven (Querbeschleunigung) und Nicken beim Beschleunigen/Bremsen,
+    // jeweils ca. 0,01 rad pro m/s²
+    const latAccel = (car.yawRate * car.vF) / WORLD_SCALE;
+    const targetRoll = Utils.clamp(-latAccel * 0.01, -0.09, 0.09);
+    const targetPitch = Utils.clamp((car.accelF / WORLD_SCALE) * 0.006, -0.05, 0.05);
     const k = 1 - Math.exp(-8 * dt);
     this.roll += (targetRoll - this.roll) * k;
     this.pitch += (targetPitch - this.pitch) * k;
     this.body.rotation.set(this.roll, 0, this.pitch);
 
     if (this.interior.visible) {
-      this.steeringWheel.rotation.x = car.steer * 2.2;
-      const speedRatio = Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
-      const gears = 5;
-      const gear = Math.min(gears - 1, Math.floor(speedRatio * gears));
-      const rpm = 0.25 + (speedRatio * gears - gear) * 0.7;
+      this.steeringWheel.rotation.x = car.steerAngle * CAR.steeringRatio;
       // Zeiger laufen von links unten (−135°) im Uhrzeigersinn nach rechts unten
-      this.gauges[0].rotation.x = -2.35 + rpm * 4.2;
-      this.gauges[1].rotation.x = -2.35 + speedRatio * 4.7;
+      // Drehzahlmesser bis 9000/min, Tacho bis 240 km/h
+      this.gauges[0].rotation.x = -2.35 + Utils.clamp(car.rpm / 9000, 0, 1) * 4.7;
+      this.gauges[1].rotation.x = -2.35 + Utils.clamp(car.kmh / 240, 0, 1) * 4.7;
     }
   }
 }

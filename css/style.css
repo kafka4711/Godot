@@ -69,13 +69,47 @@ body {
   bottom: 16px;
   font-size: 48px;
   font-weight: 700;
-  min-width: 170px;
+  min-width: 230px;
 }
 
 .hud-speed .unit {
   font-size: 16px;
   margin-left: 6px;
   color: #f5c542;
+}
+
+.speed-row {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+#hud-gear {
+  display: inline-block;
+  min-width: 44px;
+  text-align: center;
+  background: #f2c21b;
+  color: #111;
+  border-radius: 6px;
+  padding: 0 6px;
+}
+
+.rpm-bar {
+  height: 8px;
+  margin: 6px 0 4px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+#hud-rpm {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #6fe06f, #f2c21b 70%, #ff5a1f);
+}
+
+#hud-rpm.shift {
+  background: #ff3b30;
 }
 
 #hud-surface {

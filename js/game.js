@@ -59,6 +59,8 @@ class Game {
       best: document.getElementById('hud-best'),
       speed: document.getElementById('hud-speed'),
       surface: document.getElementById('hud-surface'),
+      gear: document.getElementById('hud-gear'),
+      rpm: document.getElementById('hud-rpm'),
       message: document.getElementById('message'),
       overlay: document.getElementById('overlay'),
       overlayTitle: document.getElementById('overlay-title'),
@@ -259,7 +261,7 @@ class Game {
     }
 
     this.updateEffects(dt);
-    this.sound.update(this.car.speed / CAR.maxSpeed, racing ? input.throttle : 0, true);
+    this.sound.update(this.car.rpm / CAR.maxRpm, this.car.throttle, true, this.car.boost);
     this.updateHud();
   }
 
@@ -323,6 +325,7 @@ class Game {
         car.vy -= 1.4 * vn * ny;
         car.vx *= 0.6;
         car.vy *= 0.6;
+        car.onCollision();
       }
     }
 
@@ -341,7 +344,9 @@ class Game {
   updateEffects(dt) {
     const car = this.car;
     const wheels = car.rearWheels();
-    const drifting = car.slip > 70 || (this.input.handbrake && car.speed > 60 && this.state === 'racing');
+    // Ab ca. 4 m/s Querrutschen, beim Durchdrehen oder mit Handbremse gibt es Spuren und Staub
+    const drifting = car.slip > 4 * WORLD_SCALE || (car.wheelspin && car.speed > 10 && car.speed < 15 * WORLD_SCALE) ||
+      (this.input.handbrake && car.speed > 60 && this.state === 'racing');
 
     if (this.prevWheels && drifting) {
       for (let i = 0; i < 2; i++) {
@@ -367,6 +372,10 @@ class Game {
     const best = candidates.filter((v) => v != null);
     this.ui.best.textContent = Utils.formatTime(best.length ? Math.min(...best) : null);
     this.ui.speed.textContent = this.car.kmh;
+    this.ui.gear.textContent = this.car.gearLabel;
+    const rpmRatio = this.car.rpm / CAR.maxRpm;
+    this.ui.rpm.style.width = `${Math.round(rpmRatio * 100)}%`;
+    this.ui.rpm.classList.toggle('shift', this.car.rpm > CAR.shiftUpRpm - 400);
     this.ui.surface.textContent = this.surface.name;
   }
 

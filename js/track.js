@@ -1,10 +1,14 @@
 'use strict';
 
-/** Fahrbahnbeläge und ihr Einfluss auf das Fahrverhalten. */
+/**
+ * Fahrbahnbeläge: Haftreibungsbeiwert μ (Rallyereifen) und Rollwiderstand.
+ * Auf Schotter liegt μ deutlich unter Asphalt (≈ 1,0) – deshalb dauert
+ * 0–100 km/h hier etwa 4 s statt der 3,1 s auf Asphalt.
+ */
 const SURFACES = {
-  road:  { name: 'Schotter', grip: 5.0, drag: 0.35, engine: 1.0, steer: 1.0,  dust: '#c9ad7c', skid: '#8a6d45' },
-  verge: { name: 'Bankett',  grip: 3.4, drag: 1.0,  engine: 0.8, steer: 0.85, dust: '#a08a5c', skid: '#6b5a3a' },
-  grass: { name: 'Wiese',    grip: 2.4, drag: 1.6,  engine: 0.6, steer: 0.75, dust: '#6f9a4e', skid: '#3a5a26' },
+  road:  { name: 'Schotter', mu: 0.8,  roll: 0.03, dust: '#c9ad7c', skid: '#8a6d45' },
+  verge: { name: 'Bankett',  mu: 0.65, roll: 0.06, dust: '#a08a5c', skid: '#6b5a3a' },
+  grass: { name: 'Wiese',    mu: 0.5,  roll: 0.1,  dust: '#6f9a4e', skid: '#3a5a26' },
 };
 
 /** Kontrollpunkte der Strecke (werden zu einer geschlossenen Kurve geglättet). */

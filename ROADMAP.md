@@ -47,6 +47,9 @@ _Noch keine Einträge._
 
 ### v0.2 – Mehr Spielspaß
 - [x] 🔴 Cockpit-Ansicht (First Person), umschaltbar mit C
+- [x] 🔴 Realistische Fahrphysik nach den Daten des S1 E2, Lackierung in Weiß, Gelb und Grau
+- [ ] 🟡 Manuelles Schalten als Option (z. B. Q/E), Ganganzeige ist schon vorhanden
+- [ ] 🟡 Asphalt-Abschnitte auf der Strecke (μ ≈ 1,0), damit die 3,1 s auf 0–100 km/h erreichbar werden
 - [ ] 🔴 Geisterauto der eigenen Bestrunde
 - [ ] 🔴 Steuerung mit Gamepad
 - [ ] 🟡 Steuerung per Touch auf Handy und Tablet
