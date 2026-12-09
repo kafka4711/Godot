@@ -19,6 +19,12 @@ body {
   display: block;
   position: fixed;
   inset: 0;
+  touch-action: none;
+}
+
+body.dragging,
+body.dragging * {
+  cursor: grabbing !important;
 }
 
 #minimap {
@@ -208,6 +214,98 @@ body {
   margin-bottom: 12px;
 }
 
+/* ---------- Menüpunkte (Hauptmenü, Pause, Ergebnis) ---------- */
+.menu-items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0 auto 22px;
+}
+
+.menu-item {
+  width: 260px;
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid #555;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.menu-item.active {
+  color: #111;
+  background: #f5c542;
+  border-color: #f5c542;
+}
+
+.menu-car {
+  margin: -8px 0 16px;
+  color: #ccc;
+}
+
+.menu-car b {
+  color: #fff;
+}
+
+#overlay-help {
+  font-size: 14px;
+  color: #ccc;
+}
+
+/* ---------- Garage ---------- */
+#garage {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+}
+
+.garage-panel {
+  background: rgba(20, 20, 20, 0.85);
+  border: 2px solid #f5c542;
+  border-radius: 16px;
+  padding: 16px 32px 18px;
+  text-align: center;
+  min-width: 420px;
+}
+
+.garage-panel h2 {
+  font-size: 20px;
+  letter-spacing: 0.2em;
+  color: #f5c542;
+  margin-bottom: 10px;
+}
+
+.garage-panel .car-select {
+  margin-bottom: 10px;
+}
+
+.garage-hint {
+  color: #aaa;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+#garage-back {
+  width: auto;
+  font-size: 16px;
+  padding: 6px 18px;
+}
+
+#garage-back kbd {
+  margin-right: 6px;
+  font-size: 13px;
+}
+
+#garage-back:hover {
+  border-color: #f5c542;
+}
+
 /* ---------- Fahrzeugauswahl ---------- */
 .car-select {
   margin: 0 auto 18px;
@@ -227,6 +325,7 @@ body {
   color: #f5c542;
   margin: 0 16px;
   font-size: 20px;
+  cursor: pointer;
 }
 
 .car-desc {

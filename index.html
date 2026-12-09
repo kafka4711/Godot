@@ -32,22 +32,29 @@
     <div class="panel">
       <h1 id="overlay-title">RALLYE 3D</h1>
       <p id="overlay-sub">Schotterpiste · 3 Runden</p>
-      <div id="overlay-body">
-        <table class="controls">
-          <tr><td>← → (im Menü)</td><td>Auto wählen</td></tr>
-          <tr><td>↑ / W</td><td>Gas</td></tr>
-          <tr><td>↓ / S</td><td>Bremsen / Rückwärts</td></tr>
-          <tr><td>← → / A D</td><td>Lenken</td></tr>
-          <tr><td>Leertaste</td><td>Handbremse (Drift)</td></tr>
-          <tr><td>C</td><td>Kamera wechseln (inkl. Cockpit)</td></tr>
-          <tr><td>V (halten)</td><td>Nach hinten schauen</td></tr>
-          <tr><td>R</td><td>Zurück zum letzten Checkpoint</td></tr>
-          <tr><td>P / Esc</td><td>Pause</td></tr>
-          <tr><td>M</td><td>Ton an/aus</td></tr>
-        </table>
-      </div>
+      <div id="overlay-body"></div>
+      <div id="menu-items" class="menu-items"></div>
+      <table id="overlay-help" class="controls">
+        <tr><td>↑ / W</td><td>Gas</td></tr>
+        <tr><td>↓ / S</td><td>Bremsen / Rückwärts</td></tr>
+        <tr><td>← → / A D</td><td>Lenken</td></tr>
+        <tr><td>Leertaste</td><td>Handbremse (Drift)</td></tr>
+        <tr><td>C</td><td>Kamera wechseln (inkl. Cockpit)</td></tr>
+        <tr><td>V (halten)</td><td>Nach hinten schauen</td></tr>
+        <tr><td>R</td><td>Zurück zum letzten Checkpoint</td></tr>
+        <tr><td>P / Esc</td><td>Pause</td></tr>
+        <tr><td>M</td><td>Ton an/aus</td></tr>
+      </table>
+      <p class="start-hint"></p>
+    </div>
+  </div>
+
+  <div id="garage" class="hidden">
+    <div class="garage-panel">
+      <h2>GARAGE</h2>
       <div id="car-select" class="car-select"></div>
-      <p class="start-hint">Drücke <kbd>Enter</kbd> zum Starten</p>
+      <p class="garage-hint">Maus gedrückt halten und ziehen: Auto drehen</p>
+      <button type="button" id="garage-back" class="menu-item" tabindex="-1"><kbd>Esc</kbd> Zurück</button>
     </div>
   </div>
 
@@ -70,6 +77,7 @@
   <script src="js/world.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/carSelect.js"></script>
+  <script src="js/menu.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

@@ -39,7 +39,8 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/effects.js` | Staubpartikel (Shader) und Reifenspuren (InstancedMesh) | `Dust`, `SkidMarks` |
 | `js/posts.js` | Umfahrbare Leitpfosten (Treffer, Flugphase, Liegenbleiben) | `MarkerPosts`, `POST` |
 | `js/audio.js` | Synthetischer Motorsound (Web Audio), Zylinderzahl und Turbo aus `car.spec` | `EngineSound` |
-| `js/carSelect.js` | Fahrzeugauswahl im Menü (← →), gespeichert im Browser | `CarSelection` |
+| `js/carSelect.js` | Fahrzeugauswahl in der Garage (← →), gespeichert im Browser | `CarSelection` |
+| `js/menu.js` | Menüpunkte (Pfeiltasten, Enter, Maus) für Hauptmenü, Pause und Ergebnis; Garagen-Kamera mit Maus-Drehung | `MenuList`, `GarageOrbit`, `MENU_ITEMS`, `MENU_HINT`, `GARAGE_VIEW` |
 | `js/game.js` | Zustandsautomat, Spielschleife, Kamera, HUD, Rundenwertung | `Game` |
 
 **Trennung von Logik und Darstellung:** Physik und Rennlogik (`car.js`, `track.js`, Teile von `game.js`) laufen in 2D und kennen kein `THREE`. Die 3D-Klassen lesen nur deren Zustand. Diese Trennung bitte beibehalten.
@@ -73,7 +74,7 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 
 ### Spielzustände (`game.js`)
 
-`menu → countdown → racing → finished`. Zusätzlich `paused`, erreichbar aus `countdown` und `racing`. Mit Enter startet in `menu`, `paused` und `finished` ein neues Rennen.
+`menu → countdown → racing → finished`. Zusätzlich `garage` (aus `menu`, Esc/Enter zurück) und `paused`, erreichbar aus `countdown` und `racing`. In `menu`, `paused` und `finished` zeigt `MenuList` die Punkte aus `MENU_ITEMS`; ↑ ↓ wählt, Enter bzw. Klick führt `Game.menuAction` aus (Fahren, Garage, Weiterfahren, Neustart, Hauptmenü).
 
 ### Rundenwertung
 

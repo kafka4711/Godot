@@ -73,11 +73,23 @@ class Game {
       overlayTitle: document.getElementById('overlay-title'),
       overlaySub: document.getElementById('overlay-sub'),
       overlayBody: document.getElementById('overlay-body'),
+      overlayHelp: document.getElementById('overlay-help'),
       startHint: document.querySelector('#overlay .start-hint'),
+      garage: document.getElementById('garage'),
     };
+    this.menuList = new MenuList(document.getElementById('menu-items'), (action) => this.menuAction(action));
+    this.garageOrbit = new GarageOrbit(this.renderer.domElement);
+    // Mit der Maus: Pfeile neben dem Autonamen und der Zurück-Knopf der Garage
+    this.selection.el.addEventListener('click', (e) => {
+      const arrow = e.target.closest('[data-dir]');
+      if (arrow && this.state === 'garage') this.changeCar(Number(arrow.dataset.dir));
+    });
+    const back = document.getElementById('garage-back');
+    back.addEventListener('mousedown', (e) => e.preventDefault());   // kein Fokus (Enter würde sonst klicken)
+    back.addEventListener('click', () => {
+      if (this.state === 'garage') this.showMainMenu('garage');
+    });
 
-    this.state = 'menu';
-    this.selection.render(true, this.carRecords);
     this.cameraMode = 0;
     this.lookingBack = false;
     this.camHeading = 0;
@@ -88,7 +100,7 @@ class Game {
     this.tmpPos = new THREE.Vector3();
     this.tmpLook = new THREE.Vector3();
     this.landingShake = 0;
-    this.resetRace();
+    this.showMainMenu();
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -112,7 +124,53 @@ class Game {
     return this.records[this.car.spec.id] || {};
   }
 
-  /** Anderes Auto wählen (nur im Menü und auf dem Ergebnisbildschirm). */
+  /** Hauptmenü oder Garage: Das Auto steht am Start, die Kamera kreist darum. */
+  get inMenu() {
+    return this.state === 'menu' || this.state === 'garage';
+  }
+
+  /** Overlay mit Titel, Untertitel, Inhalt (HTML) und Menüpunkten zeigen. */
+  showOverlay(title, sub, body, items, selected) {
+    this.ui.overlayTitle.textContent = title;
+    this.ui.overlaySub.textContent = sub;
+    this.ui.overlayBody.innerHTML = body;
+    this.ui.overlayHelp.classList.toggle('hidden', this.state !== 'menu');
+    this.menuList.show(items, selected);
+    this.ui.startHint.innerHTML = MENU_HINT;
+    this.ui.overlay.classList.remove('hidden');
+  }
+
+  /** Hauptmenü mit „Fahren“ und „Garage“; selected: anfangs markierter Punkt. */
+  showMainMenu(selected) {
+    this.state = 'menu';
+    this.garageOrbit.stop();
+    this.ui.garage.classList.add('hidden');
+    this.ui.hud.classList.add('hidden');
+    this.minimapCanvas.classList.add('hidden');
+    this.showMessage('', 0);
+    this.resetRace();
+    this.showOverlay('RALLYE 3D', `Schotterpiste · ${TOTAL_LAPS} Runden`,
+      `<p class="menu-car">Auto: <b>${this.car.spec.name}</b></p>`, MENU_ITEMS.main, selected);
+  }
+
+  /** Garage: Auto mit ← → wechseln, mit der Maus drehen, Esc/Enter zurück. */
+  showGarage() {
+    this.state = 'garage';
+    this.ui.overlay.classList.add('hidden');
+    this.ui.garage.classList.remove('hidden');
+    this.selection.render(true, this.carRecords);
+    this.garageOrbit.start(this.car.heading);
+  }
+
+  /** Gewählten Menüpunkt ausführen (Tastatur oder Mausklick). */
+  menuAction(action) {
+    if (action === 'drive' || action === 'restart') this.startRace();
+    else if (action === 'garage') this.showGarage();
+    else if (action === 'main') this.showMainMenu();
+    else if (action === 'resume') this.togglePause();
+  }
+
+  /** Anderes Auto wählen (nur in der Garage). */
   changeCar(dir) {
     const spec = this.selection.step(dir);
     this.scene.remove(this.carModel.root);
@@ -154,6 +212,7 @@ class Game {
     this.sound.init();
     this.resetRace();
     this.state = 'countdown';
+    this.menuList.show(null);
     this.ui.overlay.classList.add('hidden');
     this.ui.hud.classList.remove('hidden');
     this.minimapCanvas.classList.remove('hidden');
@@ -174,19 +233,14 @@ class Game {
     const rows = this.lapTimes.map((t, i) =>
       `<tr class="${t === bestLap ? 'best' : ''}"><td>Runde ${i + 1}</td><td>${Utils.formatTime(t)}</td></tr>`
     ).join('');
-    this.ui.overlayTitle.textContent = 'ZIEL!';
-    this.ui.overlaySub.textContent = `Gesamtzeit ${Utils.formatTime(total)}`;
-    this.ui.overlayBody.innerHTML = `
+    this.showOverlay('ZIEL!', `Gesamtzeit ${Utils.formatTime(total)}`, `
       ${newBestRace ? '<p class="record">Neuer Streckenrekord!</p>' : ''}
       <table class="results">
         ${rows}
         <tr class="total"><td>Gesamt</td><td>${Utils.formatTime(total)}</td></tr>
         <tr><td>Rekord Rennen</td><td>${Utils.formatTime(records.bestRace)}</td></tr>
         <tr><td>Rekord Runde</td><td>${Utils.formatTime(records.bestLap)}</td></tr>
-      </table>`;
-    this.ui.startHint.innerHTML = 'Drücke <kbd>Enter</kbd> für ein neues Rennen';
-    this.selection.render(true, records);
-    this.ui.overlay.classList.remove('hidden');
+      </table>`, MENU_ITEMS.finished);
     this.showMessage('', 0);
   }
 
@@ -194,14 +248,10 @@ class Game {
     if (this.state === 'racing' || this.state === 'countdown') {
       this.pausedFrom = this.state;
       this.state = 'paused';
-      this.ui.overlayTitle.textContent = 'PAUSE';
-      this.ui.overlaySub.textContent = 'P oder Esc zum Weiterfahren';
-      this.ui.overlayBody.innerHTML = '';
-      this.ui.startHint.innerHTML = 'Drücke <kbd>Enter</kbd> für einen Neustart';
-      this.selection.render(false);
-      this.ui.overlay.classList.remove('hidden');
+      this.showOverlay('PAUSE', 'P oder Esc zum Weiterfahren', '', MENU_ITEMS.pause);
     } else if (this.state === 'paused') {
       this.state = this.pausedFrom;
+      this.menuList.show(null);
       this.ui.overlay.classList.add('hidden');
     }
   }
@@ -321,15 +371,12 @@ class Game {
       this.showMessage(`Kamera: ${CAMERA_MODES[this.cameraMode].name}`, 0.9, 'small');
     }
 
-    if (this.state === 'menu' || this.state === 'finished' || this.state === 'paused') {
-      if (input.wasPressed('Enter', 'NumpadEnter')) {
-        this.startRace();
-        return;
-      }
-    }
-    if (this.state === 'menu' || this.state === 'finished') {
+    if (this.state === 'garage') {
       if (input.wasPressed('ArrowLeft', 'KeyA')) this.changeCar(-1);
       if (input.wasPressed('ArrowRight', 'KeyD')) this.changeCar(1);
+      if (input.wasPressed('Escape', 'Enter', 'NumpadEnter')) this.showMainMenu('garage');
+    } else if (this.state === 'menu' || this.state === 'finished' || this.state === 'paused') {
+      if (this.menuList.update(input)) return;
     }
     if (input.wasPressed('KeyP', 'Escape')) this.togglePause();
 
@@ -338,9 +385,10 @@ class Game {
       if (this.messageTimer <= 0) this.showMessage('', 0);
     }
 
-    if (this.state === 'paused' || this.state === 'menu') {
+    if (this.state === 'paused' || this.inMenu) {
       this.sound.update(null, false);
       this.menuOrbit += dt * 0.25;
+      if (this.state === 'garage') this.garageOrbit.update(dt);
       return;
     }
 
@@ -511,6 +559,7 @@ class Game {
     const { car, camera } = this;
     const fx = Math.cos(this.camHeading);
     const fz = Math.sin(this.camHeading);
+    if (this.state !== 'garage' && camera.view && camera.view.enabled) camera.clearViewOffset();
 
     if (this.state === 'menu') {
       // Langsame Kamerafahrt um das Auto im Hauptmenü
@@ -521,6 +570,21 @@ class Game {
       camera.position.set(cx, Math.max(car.z + 45 * k, this.terrain.heightAt(cx, cz) + 15), cz);
       camera.up.set(0, 1, 0);
       camera.lookAt(car.x, car.z + 12 * k, car.y);
+      this.setFov(CAMERA_MODES[0].fov);
+      this.snapCamera = true;
+      return;
+    }
+    if (this.state === 'garage') {
+      // Garage: Kamera kreist um das Auto, mit der Maus drehbar
+      this.garageOrbit.place(camera.position, this.tmpLook, car.x, car.z, car.y, car.spec.cameraScale);
+      const minY = this.terrain.heightAt(camera.position.x, camera.position.z) + GARAGE_VIEW.minClearance;
+      if (camera.position.y < minY) camera.position.y = minY;
+      camera.up.set(0, 1, 0);
+      camera.lookAt(this.tmpLook);
+      this.setFov(GARAGE_VIEW.fov);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.setViewOffset(w, h, 0, h * GARAGE_VIEW.shiftUp, w, h);
       this.snapCamera = true;
       return;
     }
@@ -599,15 +663,21 @@ class Game {
     camera.lookAt(this.camLook);
   }
 
+  setFov(fov) {
+    if (this.camera.fov === fov) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+  }
+
   render(dt) {
-    const cockpit = this.state !== 'menu' && CAMERA_MODES[this.cameraMode].cockpit === true;
+    const cockpit = !this.inMenu && CAMERA_MODES[this.cameraMode].cockpit === true;
     this.carModel.setCockpitView(cockpit);
     this.carModel.update(this.car, this.state === 'paused' ? 0 : dt);
     this.updateCamera(this.state === 'paused' ? 0 : dt);
     this.world.followSun(this.car.x, this.car.y, this.car.z);
     this.dust.setScale(this.renderer.domElement.height, this.camera.fov);
     this.renderer.render(this.scene, this.camera);
-    if (this.state !== 'menu') this.drawMinimap();
+    if (!this.inMenu) this.drawMinimap();
   }
 
   drawMinimap() {
@@ -672,6 +742,7 @@ window.addEventListener('load', () => {
     document.getElementById('overlay-title').textContent = 'Fehler';
     document.getElementById('overlay-sub').textContent = msg;
     document.getElementById('overlay-body').innerHTML = '';
+    document.getElementById('overlay-help').classList.add('hidden');
     document.querySelector('#overlay .start-hint').textContent = '';
   };
   if (typeof THREE === 'undefined') {

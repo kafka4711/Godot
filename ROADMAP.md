@@ -118,7 +118,8 @@ _Umgesetzt: „Kompakt 16V“ nach dem Vorbild des Corsa B GSi 16V (80 kW/109 PS
 - Das Modell das Vorbild klar erkennen lässt, ohne Logos und Markennamen.
 **Hinweise:** Wie beim Gruppe-B-Auto gilt: Vor einer Veröffentlichung klären, ob die originalgetreue Form eines echten Autos rechtlich in Ordnung ist. Im Spiel heißt das Auto deshalb neutral „Kompakt 16V“.
 
-### [ ] 🟡 Vollständiges Startmenü mit „Fahren“ und „Garage“
+### [x] 🟡 Vollständiges Startmenü mit „Fahren“ und „Garage“
+_Umgesetzt: Hauptmenü mit „Fahren“ und „Garage“ (↑ ↓, Enter oder Maus). Garage mit Name, Daten, Rekord und 3D-Ansicht des Autos; ← → wechselt, Maus ziehen dreht um das Auto, Esc/Enter zurück. Pausemenü mit „Weiterfahren“, „Neustart“ und „Hauptmenü“, Ergebnis mit „Neues Rennen“ und „Hauptmenü“. Logik in `js/menu.js`. Im Browser noch komplett anzuspielen._
 > „Ein vollständiges Startmenü mit der Auswahl Fahren und Garage. In der Garage ist mit den Pfeiltasten die Autoauswahl steuerbar.“
 
 **Warum:** Bisher wird das Auto direkt im Startbildschirm gewechselt. Ein richtiges Menü ist übersichtlicher und lässt Platz für weitere Punkte.

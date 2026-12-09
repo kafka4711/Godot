@@ -25,8 +25,10 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 | R                | Zurück zum letzten Checkpoint   |
 | P / Esc          | Pause                           |
 | M                | Ton an/aus                      |
-| ← → (im Menü)     | Auto wählen                     |
-| Enter            | Start / Neustart                |
+| ↑ ↓ + Enter (in Menüs) | Menüpunkt wählen (Fahren, Garage, Weiterfahren, Neustart, Hauptmenü) |
+| ← → (in der Garage) | Auto wählen                  |
+| Maus ziehen (in der Garage) | Um das Auto drehen     |
+| Esc / Enter (in der Garage) | Zurück ins Hauptmenü   |
 
 ## Features
 
@@ -34,7 +36,8 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 - Hügeliges Gelände mit Kuppen, über die das Auto springt
 - Leitpfosten, die beim Anfahren umfliegen
 - Rallyeauto mit lenkenden, drehenden Rädern, das in Kurven wankt und beim Bremsen nickt
-- Zwei Autos zur Wahl (im Menü mit ← →): ein Gruppe-B-Allradler nach dem Vorbild des S1 E2 und ein kompakter Fronttriebler nach dem Vorbild des Corsa B GSi mit Rallyefahrwerk
+- Startmenü mit „Fahren“ und „Garage“; Pausemenü mit Weiterfahren, Neustart und Rückkehr ins Hauptmenü
+- Zwei Autos zur Wahl (in der Garage mit ← →, das Auto lässt sich mit der Maus von allen Seiten ansehen): ein Gruppe-B-Allradler nach dem Vorbild des S1 E2 und ein kompakter Fronttriebler nach dem Vorbild des Corsa B GSi mit Rallyefahrwerk
 - Realistische Fahrphysik mit vier Rädern, Federung und Reifenschlupf (siehe unten)
 - Lackierung in Weiß, Gelb und Grau
 - Vier Untergründe: Asphalt, Schotter, Bankett und Wiese mit unterschiedlicher Haftung
@@ -122,7 +125,8 @@ js/modelBody.js     Karosserie aus einem fertigen 3D-Modell (Materialien, Räder
 js/bodyGroupB.js    Gruppe B: Farben, Startnummer, Kamerapunkte
 js/bodyCompact.js   Kompaktwagen: Farben, Kennzeichen, Startnummer, Kamerapunkte
 js/model*Data.js    3D-Modelle als Daten (erzeugt von tools/convert_*.py)
-js/carSelect.js     Fahrzeugauswahl im Menü
+js/carSelect.js     Fahrzeugauswahl in der Garage
+js/menu.js          Menüpunkte (Hauptmenü, Pause, Ergebnis) und Kamera der Garage
 js/world.js         3D-Szenerie: Licht, Boden, Piste, Tore, Bäume, Berge
 js/effects.js       Staubpartikel und Reifenspuren
 js/audio.js         Motorsound

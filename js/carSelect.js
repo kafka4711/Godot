@@ -3,8 +3,8 @@
 const CAR_STORAGE_KEY = 'rallye.car';
 
 /**
- * Fahrzeugauswahl im Menü und auf dem Ergebnisbildschirm: ← / → wechselt das
- * Auto, die Wahl wird im Browser gespeichert. Zeigt Name, Daten und die
+ * Fahrzeugauswahl in der Garage: ← / → (oder Klick auf die Pfeile) wechselt
+ * das Auto, die Wahl wird im Browser gespeichert. Zeigt Name, Daten und die
  * Rekorde des gewählten Autos.
  */
 class CarSelection {
@@ -47,7 +47,7 @@ class CarSelection {
       ? `Rekord: ${Utils.formatTime(records.bestRace)} · Runde ${Utils.formatTime(records.bestLap)}`
       : 'Noch kein Rekord';
     this.el.innerHTML = `
-      <div class="car-name">${multi ? '<span class="arrow">◀</span>' : ''}${spec.name}${multi ? '<span class="arrow">▶</span>' : ''}</div>
+      <div class="car-name">${multi ? '<span class="arrow" data-dir="-1">◀</span>' : ''}${spec.name}${multi ? '<span class="arrow" data-dir="1">▶</span>' : ''}</div>
       <div class="car-desc">${spec.description}</div>
       <div class="car-record">${best}</div>
       ${multi ? '<div class="car-hint"><kbd>←</kbd> <kbd>→</kbd> Auto wählen</div>' : ''}`;
