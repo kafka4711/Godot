@@ -35,6 +35,7 @@ const CARS = {
     radius: 16,
     wheelRadius: 7,
     visualTrack: 22,         // Spurweite des 3D-Modells (Reifenspuren)
+    cameraScale: 1,          // Abstand der Verfolgerkamera (relativ)
 
     // Masse und Geometrie
     mass: 1170,              // kg: 1090 kg + Fahrer
@@ -109,6 +110,107 @@ const CARS = {
     // Motorsound
     cylinders: 5,
     turbo: true,
+  },
+
+  /**
+   * Kompakter Fronttriebler nach dem Vorbild des Corsa B GSi 16V (1993–1994)
+   * mit Rallyefahrwerk. Seriendaten: 1,6-l-Vierzylinder-Sauger mit 16 Ventilen,
+   * 80 kW (109 PS) bei 6000/min, 150 Nm bei 3800/min, 5 Gänge, Frontantrieb mit
+   * offenem Differential, 975 kg, Radstand 2443 mm, 0–100 km/h in 9,5 s,
+   * Höchstgeschwindigkeit 195 km/h.
+   * Rallyefahrwerk: straffere Federn und Dämpfer, ca. 30 mm höher (Schwerpunkt
+   * höher), Schotterreifen 185/65 R14, Überrollkäfig (+35 kg).
+   * Zielwerte im Spiel: 0–100 km/h ca. 10–11 s, Spitze ca. 195 km/h.
+   * Getriebe: Übersetzungen des Seriengetriebes (F13); Schwerpunkt, Fahrwerk
+   * und Reifen sind plausible Schätzungen.
+   */
+  compact: {
+    id: 'compact',
+    name: 'Kompakt 16V',
+    description: 'Frontantrieb · 1,6-l-16V · 109 PS · 5 Gänge',
+    model: 'compact',
+
+    // Darstellung / Kollision (Welt-Einheiten): 3,73 m × 1,61 m
+    length: 39.2,
+    width: 17,
+    radius: 13,
+    wheelRadius: 3.13,
+    visualTrack: 14.6,
+    cameraScale: 0.8,
+
+    // Masse und Geometrie
+    mass: 1085,              // kg: 975 kg + Fahrer + Käfig
+    inertia: 1450,           // kg·m², Gierträgheit
+    rollInertia: 300,        // kg·m², Wankträgheit
+    pitchInertia: 1150,      // kg·m², Nickträgheit
+    wheelbase: 2.443,        // m
+    cgToFront: 0.93,         // m (62 % vorne: Quermotor vor der Vorderachse)
+    cgHeight: 0.53,          // m (Serie ca. 0,50 m, Rallyefahrwerk höher)
+    trackFront: 1.39,        // m
+    trackRear: 1.37,
+    tireRadius: 0.298,       // m (185/65 R14)
+    wheelInertia: 0.9,       // kg·m² je Rad
+
+    // Rallyefahrwerk (Schotter): straffer als Serie, hinten Verbundlenkerachse
+    springFront: 32000,      // N/m Radfederrate (Serie ca. 20000)
+    springRear: 30000,
+    arbFront: 9000,          // Nm/rad Stabilisator
+    arbRear: 3000,           // hinten nur wenig: Lastwechsel bleibt beherrschbar
+    rollCentreFront: 0.07,   // m Wanzentrum (McPherson vorne)
+    rollCentreRear: 0.15,    // m (Verbundlenkerachse)
+    antiPitch: 0.2,
+    dampingRatio: 0.45,
+
+    // Reifen (Schotterreifen)
+    peakSlipAngleFront: 0.19,
+    peakSlipAngleRear: 0.18,
+    peakSlipRatio: 0.14,
+    tireC: 1.25,
+    loadSensitivity: 0.25,
+
+    // Motor: Saugmotor mit 16 Ventilen, Drehmomentkurve [U/min, Nm]
+    torqueCurve: [
+      [1000, 95], [2000, 118], [3000, 138], [3800, 150], [4500, 148],
+      [5200, 141], [6000, 127], [6500, 114], [6900, 100],
+    ],
+    idleRpm: 850,
+    maxRpm: 6900,
+    launchRpm: 3800,
+    turboLag: 0.1,           // ohne Turbo: Moment liegt sofort an
+    baseBoost: 1,
+    engineInertia: 0.12,     // kg·m², Motor mit Serienschwungrad
+    engineBrake: 30,         // Nm
+
+    // Getriebe F13 (Seriengetriebe, 5 Gänge)
+    gears: [3.727, 2.136, 1.414, 1.121, 0.892],
+    reverseGear: 3.545,
+    finalDrive: 3.94,
+    driveEfficiency: 0.9,    // Quermotor, kurzer Antriebsstrang
+    shiftUpRpm: 6500,
+    shiftDownRpm: 3400,
+    shiftTime: 0.25,         // s, H-Schaltung
+    frontDriveShare: 1,      // Frontantrieb
+    centerLock: 0,
+    diffLockFront: 0,        // offenes Differential (Serie)
+    diffLockRear: 0,
+
+    // Bremsen (vorne innenbelüftete Scheiben, hinten Trommeln) und Widerstände
+    brakeTorque: 2700,       // Nm gesamt
+    brakeFront: 0.7,
+    handbrakeTorque: 1800,
+    dragCoeff: 0.40,         // ½·ρ·cw·A mit cw ≈ 0,36 und A ≈ 1,87 m²
+
+    // Lenkung
+    maxSteer: 0.6,
+    steerRate: 3.0,
+    steerReturn: 4.5,
+    steerSlipMargin: 0.22,
+    steerAlign: 0.9,
+    steeringRatio: 15,
+
+    // Motorsound
+    cylinders: 4,
+    turbo: false,
   },
 };
 

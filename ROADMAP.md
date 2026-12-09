@@ -107,6 +107,17 @@ _Umgesetzt: Vierradmodell mit Radlasten aus Federn, Stabilisatoren, Dämpfern un
 - Die Fahrwerksdaten (Federn, Stabis, Dämpfer, Schwerpunkt) pro Auto einstellbar sind.
 - Die Tuning-Ziele aus [AGENTS.md](AGENTS.md#fahrphysik-carjs) weiter erfüllt sind.
 
+### [x] 🔴 Zweites Auto: Kompakter Fronttriebler mit Rallyefahrwerk
+_Umgesetzt: „Kompakt 16V“ nach dem Vorbild des Corsa B GSi 16V (80 kW/109 PS, 150 Nm, Frontantrieb mit offenem Differential, 5 Gänge, 975 kg + Käfig), Rallyefahrwerk (straffer, höher, Schotterreifen). Eigenes 3D-Modell als Loft (rundliche Form, große Scheinwerfer, hohe Rückleuchten, Dachspoiler, Cockpit mit Käfig). Auswahl im Menü mit ← →, Rekorde je Auto. Im Spiel ca. 9,8 s auf 100 km/h (Asphalt) und 194 km/h Spitze. Im Browser noch anzuspielen._
+> „Wir wollen ein 2. Auto, das dem Opel Corsa B GSi identisch aussieht und sich verhält. Also Frontantrieb, um die 110 PS. Er soll ein Rallyefahrwerk bekommen.“
+
+**Warum:** Ein zweites, ganz anderes Auto (leicht, frontgetrieben, wenig Leistung) neben dem Gruppe-B-Allradler.
+**Fertig, wenn:**
+- Das Auto im Menü wählbar ist und die Wahl gespeichert bleibt.
+- Fahrleistungen und Fahrverhalten zu den Seriendaten und einem Fronttriebler passen.
+- Das Modell das Vorbild klar erkennen lässt, ohne Logos und Markennamen.
+**Hinweise:** Wie beim Gruppe-B-Auto gilt: Vor einer Veröffentlichung klären, ob die originalgetreue Form eines echten Autos rechtlich in Ordnung ist. Im Spiel heißt das Auto deshalb neutral „Kompakt 16V“.
+
 ---
 
 ## 🗺️ Meilensteine
@@ -130,7 +141,7 @@ _Umgesetzt: Vierradmodell mit Radlasten aus Federn, Stabilisatoren, Dämpfern un
 ### v0.3 – Mehr Inhalte
 - [ ] 🟡 Weitere Strecken und ein Menü zur Streckenwahl
 - [ ] 🟡 Wetter und Tageszeit (Regen, Schnee, Abenddämmerung)
-- [ ] 🟢 Mehrere Autos mit unterschiedlichen Fahreigenschaften
+- [x] 🟢 Mehrere Autos mit unterschiedlichen Fahreigenschaften (Gruppe B und Kompakt 16V, Auswahl im Menü)
 - [ ] 🟢 Zuschauer und mehr Streckendeko
 
 ### v1.0 – Fertiges Spiel

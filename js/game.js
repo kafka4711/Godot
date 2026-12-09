@@ -7,20 +7,21 @@ const STORAGE_KEY = 'rallye.records';
 /**
  * Kameraperspektiven, umschaltbar mit C. Mit gehaltener V-Taste blickt jede
  * Perspektive nach hinten; die Motorhauben-Kamera wechselt dafür ans Heck
- * (backEye/backLook in lokalen Koordinaten der Karosserie).
+ * (Kamerapunkte kommen aus dem Automodell).
  */
 const CAMERA_MODES = [
   { name: 'Verfolger', dist: 95, height: 40, lookAhead: 45, lookHeight: 14, fov: 62, fovBoost: 14 },
   { name: 'Verfolger weit', dist: 165, height: 100, lookAhead: 60, lookHeight: 10, fov: 62, fovBoost: 14 },
   { name: 'Cockpit', cockpit: true, fov: 72, fovBoost: 8 },
-  { name: 'Motorhaube', hood: true, fov: 66, fovBoost: 12, backEye: [-23, 17, 0], backLook: [-140, 12, 0] },
+  { name: 'Motorhaube', hood: true, fov: 66, fovBoost: 12 },
 ];
 
 class Game {
   constructor() {
     this.input = new Input();
     this.track = new Track(TRACK_DEF);
-    this.car = new Car(CARS[DEFAULT_CAR]);
+    this.selection = new CarSelection(document.getElementById('car-select'));
+    this.car = new Car(this.selection.spec);
     this.sound = new EngineSound();
     this.records = loadRecords();
 
@@ -76,6 +77,7 @@ class Game {
     };
 
     this.state = 'menu';
+    this.selection.render(true, this.carRecords);
     this.cameraMode = 0;
     this.lookingBack = false;
     this.camHeading = 0;
@@ -85,7 +87,6 @@ class Game {
     this.camLook = new THREE.Vector3();
     this.tmpPos = new THREE.Vector3();
     this.tmpLook = new THREE.Vector3();
-    this.tmpQuat = new THREE.Quaternion();
     this.landingShake = 0;
     this.resetRace();
 
@@ -105,6 +106,23 @@ class Game {
   }
 
   // ---------------------------------------------------------------- Ablauf
+
+  /** Rekorde des gewählten Autos (jedes Auto hat eigene; leer, solange keine gefahren sind). */
+  get carRecords() {
+    return this.records[this.car.spec.id] || {};
+  }
+
+  /** Anderes Auto wählen (nur im Menü und auf dem Ergebnisbildschirm). */
+  changeCar(dir) {
+    const spec = this.selection.step(dir);
+    this.scene.remove(this.carModel.root);
+    this.carModel.dispose();
+    this.car = new Car(spec);
+    this.carModel = new CarModel(spec);
+    this.scene.add(this.carModel.root);
+    this.resetRace();
+    this.selection.render(true, this.carRecords);
+  }
 
   resetRace() {
     const startIndex = 3;
@@ -145,10 +163,12 @@ class Game {
     this.state = 'finished';
     const total = this.raceTime;
     const bestLap = Math.min(...this.lapTimes);
-    const newBestLap = this.records.bestLap == null || bestLap < this.records.bestLap;
-    const newBestRace = this.records.bestRace == null || total < this.records.bestRace;
-    if (newBestLap) this.records.bestLap = bestLap;
-    if (newBestRace) this.records.bestRace = total;
+    const id = this.car.spec.id;
+    const records = this.records[id] || (this.records[id] = {});
+    const newBestLap = records.bestLap == null || bestLap < records.bestLap;
+    const newBestRace = records.bestRace == null || total < records.bestRace;
+    if (newBestLap) records.bestLap = bestLap;
+    if (newBestRace) records.bestRace = total;
     saveRecords(this.records);
 
     const rows = this.lapTimes.map((t, i) =>
@@ -161,10 +181,11 @@ class Game {
       <table class="results">
         ${rows}
         <tr class="total"><td>Gesamt</td><td>${Utils.formatTime(total)}</td></tr>
-        <tr><td>Rekord Rennen</td><td>${Utils.formatTime(this.records.bestRace)}</td></tr>
-        <tr><td>Rekord Runde</td><td>${Utils.formatTime(this.records.bestLap)}</td></tr>
+        <tr><td>Rekord Rennen</td><td>${Utils.formatTime(records.bestRace)}</td></tr>
+        <tr><td>Rekord Runde</td><td>${Utils.formatTime(records.bestLap)}</td></tr>
       </table>`;
     this.ui.startHint.innerHTML = 'Drücke <kbd>Enter</kbd> für ein neues Rennen';
+    this.selection.render(true, records);
     this.ui.overlay.classList.remove('hidden');
     this.showMessage('', 0);
   }
@@ -177,6 +198,7 @@ class Game {
       this.ui.overlaySub.textContent = 'P oder Esc zum Weiterfahren';
       this.ui.overlayBody.innerHTML = '';
       this.ui.startHint.innerHTML = 'Drücke <kbd>Enter</kbd> für einen Neustart';
+      this.selection.render(false);
       this.ui.overlay.classList.remove('hidden');
     } else if (this.state === 'paused') {
       this.state = this.pausedFrom;
@@ -304,6 +326,10 @@ class Game {
         this.startRace();
         return;
       }
+    }
+    if (this.state === 'menu' || this.state === 'finished') {
+      if (input.wasPressed('ArrowLeft', 'KeyA')) this.changeCar(-1);
+      if (input.wasPressed('ArrowRight', 'KeyD')) this.changeCar(1);
     }
     if (input.wasPressed('KeyP', 'Escape')) this.togglePause();
 
@@ -467,7 +493,7 @@ class Game {
     this.ui.lap.textContent = `${Math.min(this.lap, TOTAL_LAPS)}/${TOTAL_LAPS}`;
     this.ui.time.textContent = Utils.formatTime(this.raceTime);
     this.ui.lapTime.textContent = Utils.formatTime(this.raceTime - this.lapStart);
-    const candidates = [this.records.bestLap];
+    const candidates = [this.carRecords.bestLap];
     if (this.lapTimes.length) candidates.push(Math.min(...this.lapTimes));
     const best = candidates.filter((v) => v != null);
     this.ui.best.textContent = Utils.formatTime(best.length ? Math.min(...best) : null);
@@ -489,11 +515,12 @@ class Game {
     if (this.state === 'menu') {
       // Langsame Kamerafahrt um das Auto im Hauptmenü
       const a = this.menuOrbit;
-      const cx = car.x + Math.cos(a) * 130;
-      const cz = car.y + Math.sin(a) * 130;
-      camera.position.set(cx, Math.max(car.z + 45, this.terrain.heightAt(cx, cz) + 15), cz);
+      const k = car.spec.cameraScale;
+      const cx = car.x + Math.cos(a) * 130 * k;
+      const cz = car.y + Math.sin(a) * 130 * k;
+      camera.position.set(cx, Math.max(car.z + 45 * k, this.terrain.heightAt(cx, cz) + 15), cz);
       camera.up.set(0, 1, 0);
-      camera.lookAt(car.x, car.z + 12, car.y);
+      camera.lookAt(car.x, car.z + 12 * k, car.y);
       this.snapCamera = true;
       return;
     }
@@ -544,22 +571,15 @@ class Game {
 
     if (mode.hood) {
       // Motorhaube: fest an der Karosserie, neigt sich mit Gelände und Fahrbewegung
-      const body = this.carModel.body;
-      this.carModel.root.updateMatrixWorld(true);
-      if (lookBack) {
-        body.localToWorld(this.camPos.fromArray(mode.backEye));
-        body.localToWorld(this.camLook.fromArray(mode.backLook));
-      } else {
-        body.localToWorld(this.camPos.set(12, 19.5, 0));
-        body.localToWorld(this.camLook.set(120, 14, 0));
-      }
-      body.getWorldQuaternion(this.tmpQuat);
-      camera.up.set(0, 1, 0).applyQuaternion(this.tmpQuat);
+      this.carModel.hoodView(lookBack, this.camPos, this.camLook, camera.up);
     } else {
       // Rückblick: Kamera vor das Auto setzen und nach hinten schauen
+      // Abstand und Höhe passen sich der Größe des Autos an (spec.cameraScale)
       const dir = lookBack ? -1 : 1;
-      this.tmpPos.set(car.x - dir * fx * mode.dist, car.z + mode.height, car.y - dir * fz * mode.dist);
-      this.tmpLook.set(car.x + dir * fx * mode.lookAhead, car.z + mode.lookHeight, car.y + dir * fz * mode.lookAhead);
+      const k = car.spec.cameraScale;
+      this.tmpPos.set(car.x - dir * fx * mode.dist * k, car.z + mode.height * k, car.y - dir * fz * mode.dist * k);
+      this.tmpLook.set(car.x + dir * fx * mode.lookAhead * k, car.z + mode.lookHeight * k,
+        car.y + dir * fz * mode.lookAhead * k);
       if (this.snapCamera) {
         this.camPos.copy(this.tmpPos);
         this.camLook.copy(this.tmpLook);
@@ -624,9 +644,16 @@ class Game {
   }
 }
 
+/** Rekorde je Auto: { groupB: { bestLap, bestRace }, compact: { … } }. */
 function loadRecords() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+    const records = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+    // Ältere Spielstände hatten nur ein Auto: Rekorde dem Gruppe-B-Auto zuordnen
+    if (records.bestLap != null || records.bestRace != null) {
+      const { bestLap, bestRace, ...rest } = records;
+      return { ...rest, groupB: { bestLap, bestRace } };
+    }
+    return records;
   } catch {
     return {};
   }

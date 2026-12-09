@@ -269,6 +269,83 @@ const CarGeometry = {
     return geo;
   },
 
+  /**
+   * Loft: Fläche aus Querschnitten entlang x. rows: x-Werte (Stationen),
+   * cols(x): Querschnittsparameter t an dieser Station (gleich viele je Station,
+   * aufsteigend), section(x, t) → [y, z]. Aufsteigendes t muss auf der rechten
+   * Seite (z > 0) nach oben laufen, dann zeigen die Flächen nach außen.
+   * offset > 0 verschiebt die Fläche entlang ihrer Normalen nach außen
+   * (für Scheiben, Leuchten und Aufkleber, die auf der Karosserie liegen).
+   * UV: u läuft über die Stationen, v über den Querschnitt (jeweils 0 … 1).
+   */
+  loft(rows, cols, section, offset = 0) {
+    const xs = rows.slice().sort((a, b) => a - b);
+    const n = xs.length;
+    let m = 0;
+    const pos = [];
+    const uv = [];
+    for (let i = 0; i < n; i++) {
+      const ts = cols(xs[i]);
+      m = ts.length;
+      for (let j = 0; j < m; j++) {
+        const [y, z] = section(xs[i], ts[j]);
+        pos.push(xs[i], y, z);
+        uv.push(i / (n - 1), j / (m - 1));
+      }
+    }
+    const idx = [];
+    for (let i = 0; i < n - 1; i++) {
+      for (let j = 0; j < m - 1; j++) {
+        const a = i * m + j;
+        const b = a + m;
+        idx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const nrm = geo.attributes.normal;
+    // Zusammengezogene Stationen (Spitze vorne/hinten) haben keine Normale: nach außen zeigen lassen
+    for (let i = 0; i < nrm.count; i++) {
+      if (!Number.isFinite(nrm.getX(i)) || Math.hypot(nrm.getX(i), nrm.getY(i), nrm.getZ(i)) < 0.5) {
+        nrm.setXYZ(i, Math.sign(pos[3 * i]) || 1, 0, 0);
+      }
+    }
+    if (offset) {
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        p.setXYZ(i, p.getX(i) + nrm.getX(i) * offset, p.getY(i) + nrm.getY(i) * offset,
+          p.getZ(i) + nrm.getZ(i) * offset);
+      }
+    }
+    return geo;
+  },
+
+  /** n Werte von a bis b; ease > 0 verdichtet sie an beiden Enden (Kosinus-Verteilung). */
+  range(a, b, n, ease = 0) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const s = ease ? (1 - Math.cos(Math.PI * t)) / 2 : t;
+      out.push(a + (b - a) * (ease * s + (1 - ease) * t));
+    }
+    return out;
+  },
+
+  /** Seitenprojektion als Texturkoordinaten: u nach x, v nach y (für Lackierungen). */
+  sideUV(geo, x0, x1, y0, y1) {
+    const pos = geo.attributes.position;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uv[2 * i] = (pos.getX(i) - x0) / (x1 - x0);
+      uv[2 * i + 1] = (pos.getY(i) - y0) / (y1 - y0);
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return geo;
+  },
+
   /** Kreis als Punktliste (Vector2), gegen den Uhrzeigersinn. */
   circle(r, segs) {
     const pts = [];

@@ -25,6 +25,7 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 | R                | Zurück zum letzten Checkpoint   |
 | P / Esc          | Pause                           |
 | M                | Ton an/aus                      |
+| ← → (im Menü)     | Auto wählen                     |
 | Enter            | Start / Neustart                |
 
 ## Features
@@ -33,7 +34,8 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 - Hügeliges Gelände mit Kuppen, über die das Auto springt
 - Leitpfosten, die beim Anfahren umfliegen
 - Rallyeauto mit lenkenden, drehenden Rädern, das in Kurven wankt und beim Bremsen nickt
-- Realistische Fahrphysik, orientiert an den Daten des Gruppe-B-Rallyeautos S1 E2 (siehe unten)
+- Zwei Autos zur Wahl (im Menü mit ← →): ein Gruppe-B-Allradler nach dem Vorbild des S1 E2 und ein kompakter Fronttriebler nach dem Vorbild des Corsa B GSi mit Rallyefahrwerk
+- Realistische Fahrphysik mit vier Rädern, Federung und Reifenschlupf (siehe unten)
 - Lackierung in Weiß, Gelb und Grau
 - Vier Untergründe: Asphalt, Schotter, Bankett und Wiese mit unterschiedlicher Haftung
 - Reifenspuren und Staubwolken
@@ -43,9 +45,11 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 - Synthetischer Motorsound (Web Audio API)
 - Rekorde (beste Runde, bestes Rennen) werden im Browser gespeichert
 
-## Fahrzeug und Physik
+## Fahrzeuge und Physik
 
-Die Fahrphysik orientiert sich an den Daten des S1 E2 aus der Gruppe B (1985):
+Im Spiel tragen die Autos neutrale Namen, ohne Marken und Logos.
+
+### Gruppe B (Vorbild: S1 E2, Gruppe B 1985)
 
 | Wert | Im Spiel |
 |---|---|
@@ -55,6 +59,24 @@ Die Fahrphysik orientiert sich an den Daten des S1 E2 aus der Gruppe B (1985):
 | Radstand | 2224 mm |
 | 0–100 km/h | ca. 3,1 s auf Asphalt (Werksangabe), im Spiel ca. 3,5 s auf Asphalt und 4,2 s auf Schotter |
 | Höchstgeschwindigkeit | ca. 215 km/h (Rallye-Übersetzung) |
+
+### Kompakt 16V (Vorbild: Corsa B GSi 16V, 1993–1994, mit Rallyefahrwerk)
+
+| Wert | Im Spiel |
+|---|---|
+| Gewicht | 975 kg + Fahrer + Überrollkäfig (1085 kg) |
+| Motor | 1,6-l-Vierzylinder-Sauger, 16 Ventile, 80 kW (109 PS) bei 6000/min, 150 Nm bei 3800/min |
+| Antrieb | Frontantrieb, offenes Differential, 5 Gänge (Übersetzungen des Seriengetriebes), automatisch geschaltet |
+| Radstand | 2443 mm, Länge 3,73 m, Breite 1,61 m |
+| Fahrwerk | Rallyefahrwerk: straffere Federn und Dämpfer, ca. 30 mm höher, Schotterreifen 185/65 R14 |
+| 0–100 km/h | Serie 9,5 s; im Spiel ca. 9,8 s auf Asphalt (schwerer durch Käfig) und 11 s auf Schotter |
+| Höchstgeschwindigkeit | Serie 195 km/h, im Spiel ca. 194 km/h |
+
+Typisch Fronttriebler: Mit Gas schiebt er über die Vorderräder, beim Gaswegnehmen in der Kurve dreht das Heck leicht ein, und das kurveninnere Hinterrad wird in schnellen Kurven fast entlastet. Aus engen Kehren dreht das entlastete innere Vorderrad durch (offenes Differential).
+
+Quellen der Seriendaten: [auto-data.net](https://www.auto-data.net/en/opel-corsa-b-1.6i-16v-gsi-109hp-2120), [ultimatespecs.com](https://www.ultimatespecs.com/car-specs/Opel/3339/Opel-Corsa-B-16-GSi-16v.html). Getriebe: Übersetzungen des F13 laut [gearboxlist.com](https://gearboxlist.com/opel/f13/) (Werte eines 1,4-l-Corsa, für den GSi nicht bestätigt).
+
+### Physikmodell
 
 Das Modell rechnet mit vier einzelnen Rädern:
 
@@ -76,7 +98,10 @@ js/input.js         Tastatureingabe
 js/track.js         Streckenverlauf, Untergründe, Baumpositionen, Minikarte
 js/cars.js          Fahrzeugdaten (Motor, Getriebe, Fahrwerk, Reifen)
 js/car.js           Fahrzeugphysik (vier Räder, Fahrwerk, Antriebsstrang)
-js/carModel.js      3D-Modell des Autos
+js/carModel.js      3D-Modell eines Autos (Räder, Kamera, Cockpit), Karosserie aus js/body*.js
+js/bodyGroupB.js    Karosserie Gruppe B
+js/bodyCompact.js   Karosserie Kompaktwagen
+js/carSelect.js     Fahrzeugauswahl im Menü
 js/world.js         3D-Szenerie: Licht, Boden, Piste, Tore, Bäume, Berge
 js/effects.js       Staubpartikel und Reifenspuren
 js/audio.js         Motorsound

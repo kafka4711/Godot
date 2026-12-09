@@ -29,11 +29,14 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/cars.js` | Fahrzeugdaten aller Autos (Motor, Getriebe, Fahrwerk, Reifen, Maße) | `CARS`, `DEFAULT_CAR`, `WORLD_SCALE`, `GRAVITY` |
 | `js/car.js` | Fahrphysik mit vier Rädern und Fahrwerk (in der Ebene, plus Hangabtrieb) | `Car`, `PHYSICS`, `NO_SLOPE` |
 | `js/carGeometry.js` | Geometrie-Helfer fürs Automodell (Profile, Extrusion mit Fase, Spiegeln, Lackierungs-Projektion) | `CarGeometry` |
-| `js/carModel.js` | 3D-Modell des Autos inkl. Cockpit-Innenraum (nur in der Cockpit-Ansicht sichtbar), übernimmt den Zustand aus `Car` | `CarModel` |
+| `js/carModel.js` | 3D-Modell eines Autos: Räder, Wanken/Nicken, Cockpit- und Motorhaubenkamera; Karosserie aus `CAR_BODIES[spec.model]` | `CarModel`, `CAR_BODIES` |
+| `js/bodyGroupB.js` | Karosserie und Cockpit des Gruppe-B-Autos (Profile, Extrusion; Welt-Einheiten) | `GROUP_B_BODY` |
+| `js/bodyCompact.js` | Karosserie und Cockpit des Kompaktwagens (Loft aus Querschnitten; Meter) | `COMPACT_BODY`, `CompactShape` |
 | `js/world.js` | 3D-Szenerie: Himmel, Licht, Boden, Piste, Tore, Bäume, Berge | `World`, `makeTexture` |
 | `js/effects.js` | Staubpartikel (Shader) und Reifenspuren (InstancedMesh) | `Dust`, `SkidMarks` |
 | `js/posts.js` | Umfahrbare Leitpfosten (Treffer, Flugphase, Liegenbleiben) | `MarkerPosts`, `POST` |
-| `js/audio.js` | Synthetischer Motorsound (Web Audio) | `EngineSound` |
+| `js/audio.js` | Synthetischer Motorsound (Web Audio), Zylinderzahl und Turbo aus `car.spec` | `EngineSound` |
+| `js/carSelect.js` | Fahrzeugauswahl im Menü (← →), gespeichert im Browser | `CarSelection` |
 | `js/game.js` | Zustandsautomat, Spielschleife, Kamera, HUD, Rundenwertung | `Game` |
 
 **Trennung von Logik und Darstellung:** Physik und Rennlogik (`car.js`, `track.js`, Teile von `game.js`) laufen in 2D und kennen kein `THREE`. Die 3D-Klassen lesen nur deren Zustand. Diese Trennung bitte beibehalten.
@@ -56,7 +59,14 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 - Gerechnet wird in festen Teilschritten von 1/240 s (`PHYSICS`).
 - Der Untergrund wirkt nur über `SURFACES[...].mu` (Haftreibung) und `.roll` (Rollwiderstand).
 - Tuning-Ziele, die nach jeder Physikänderung noch stimmen müssen (Gruppe B): 0–100 km/h auf Schotter etwa 4 s, Höchstgeschwindigkeit etwa 215 km/h, kein Aufschaukeln oder Zittern im Stand, ein Lenkimpuls bei 120–200 km/h klingt ohne Dreher ab. Weitere Autos haben ihre Zielwerte im Kommentar ihres Eintrags in `CARS`.
-- Keine echten Marken- oder Sponsorennamen und keine Logos im Spiel. Die Lackierung (Weiß mit Gelb und Grau) ist eigenständig gestaltet.
+- Keine echten Marken- oder Sponsorennamen und keine Logos im Spiel. Die Autos tragen neutrale Namen (`spec.name`), die Vorbilder stehen nur in Kommentaren und in der README.
+
+### Ein Auto hinzufügen
+
+1. Eintrag in `CARS` (`js/cars.js`) mit allen Werten wie bei den vorhandenen Autos, Vorbild und Zielwerte als Kommentar.
+2. Karosserie als eigene Datei `js/body<Name>.js`, die sich in `CAR_BODIES` einträgt (`build(shell, spec)` liefert Kamerapunkte, Räder und den Innenraum). In `index.html` nach `carModel.js` laden.
+3. Fahrphysik prüfen: 0–100 km/h, Höchstgeschwindigkeit, Lenkimpuls bei hohem Tempo, Lastwechsel in der Kurve, Stillstand.
+4. Rekorde werden pro Auto gespeichert (`rallye.records` → `{ <id>: { bestLap, bestRace } }`).
 
 ### Spielzustände (`game.js`)
 
