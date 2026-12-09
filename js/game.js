@@ -21,7 +21,9 @@ class Game {
     this.input = new Input();
     this.track = new Track(TRACK_DEF);
     this.selection = new CarSelection(document.getElementById('car-select'));
+    this.settings = new Settings();
     this.car = new Car(this.selection.spec);
+    this.applySettings();
     this.sound = new EngineSound();
     this.records = loadRecords();
 
@@ -126,7 +128,7 @@ class Game {
 
   /** Hauptmenü oder Garage: Das Auto steht am Start, die Kamera kreist darum. */
   get inMenu() {
-    return this.state === 'menu' || this.state === 'garage';
+    return this.state === 'menu' || this.state === 'garage' || this.state === 'settings';
   }
 
   /** Overlay mit Titel, Untertitel, Inhalt (HTML) und Menüpunkten zeigen. */
@@ -168,6 +170,47 @@ class Game {
     else if (action === 'garage') this.showGarage();
     else if (action === 'main') this.showMainMenu();
     else if (action === 'resume') this.togglePause();
+    else if (action === 'settings') this.showSettings();
+    else if (action === 'back') this.closeSettings();
+    else if (action.startsWith('toggle:')) {
+      this.settings.toggle(action.slice(7));
+      this.applySettings();
+      this.showSettings(action);
+    }
+  }
+
+  /**
+   * Einstellungen (js/settings.js); selected: anfangs markierter Punkt.
+   * Aus dem Pausemenü bleibt das Spiel im Zustand paused (eingefroren),
+   * die Seite ist dann eine Unterseite der Pause (pauseSettings).
+   */
+  showSettings(selected) {
+    if (this.state === 'paused') this.pauseSettings = true;
+    else this.state = 'settings';
+    const key = selected ? selected.replace('toggle:', '') : Object.keys(SETTINGS)[0];
+    this.showOverlay('EINSTELLUNGEN', '', `<p class="settings-desc">${this.settings.describe(key)}</p>`,
+      this.settings.menuItems(), selected);
+  }
+
+  /** Einstellungen offen (aus dem Hauptmenü oder aus der Pause). */
+  get inSettings() {
+    return this.state === 'settings' || (this.state === 'paused' && this.pauseSettings);
+  }
+
+  /** Einstellungen schließen: zurück ins Pausemenü bzw. ins Hauptmenü. */
+  closeSettings() {
+    if (this.state === 'paused') this.showPauseMenu('settings');
+    else this.showMainMenu('settings');
+  }
+
+  showPauseMenu(selected) {
+    this.pauseSettings = false;
+    this.showOverlay('PAUSE', 'P oder Esc zum Weiterfahren', '', MENU_ITEMS.pause, selected);
+  }
+
+  /** Einstellungen auf das aktuelle Auto übertragen. */
+  applySettings() {
+    this.car.steerAssist = this.settings.get('steerAssist');
   }
 
   /** Anderes Auto wählen (nur in der Garage). */
@@ -176,6 +219,7 @@ class Game {
     this.scene.remove(this.carModel.root);
     this.carModel.dispose();
     this.car = new Car(spec);
+    this.applySettings();
     this.carModel = new CarModel(spec);
     this.scene.add(this.carModel.root);
     this.resetRace();
@@ -249,9 +293,10 @@ class Game {
     if (this.state === 'racing' || this.state === 'countdown') {
       this.pausedFrom = this.state;
       this.state = 'paused';
-      this.showOverlay('PAUSE', 'P oder Esc zum Weiterfahren', '', MENU_ITEMS.pause);
+      this.showPauseMenu();
     } else if (this.state === 'paused') {
       this.state = this.pausedFrom;
+      this.pauseSettings = false;
       this.menuList.show(null);
       this.ui.overlay.classList.add('hidden');
     }
@@ -376,6 +421,17 @@ class Game {
       if (input.wasPressed('ArrowLeft', 'KeyA')) this.changeCar(-1);
       if (input.wasPressed('ArrowRight', 'KeyD')) this.changeCar(1);
       if (input.wasPressed('Escape', 'Enter', 'NumpadEnter')) this.showMainMenu('garage');
+    } else if (this.inSettings) {
+      // ← → schaltet den markierten Schalter um, Esc führt zurück (nicht weiterfahren)
+      const action = this.menuList.items[this.menuList.index][0];
+      if (action.startsWith('toggle:') && input.wasPressed('ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD')) {
+        this.menuAction(action);
+      } else if (input.wasPressed('Escape')) {
+        this.closeSettings();
+        return;
+      } else if (this.menuList.update(input)) {
+        return;
+      }
     } else if (this.state === 'menu' || this.state === 'finished' || this.state === 'paused') {
       if (this.menuList.update(input)) return;
     }
@@ -562,7 +618,7 @@ class Game {
     const fz = Math.sin(this.camHeading);
     if (this.state !== 'garage' && camera.view && camera.view.enabled) camera.clearViewOffset();
 
-    if (this.state === 'menu') {
+    if (this.state === 'menu' || this.state === 'settings') {
       // Langsame Kamerafahrt um das Auto im Hauptmenü
       const a = this.menuOrbit;
       const k = car.spec.cameraScale;

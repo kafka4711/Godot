@@ -59,6 +59,9 @@ class Car {
     this.wheelInertiaEff = [0, 0, 0, 0];
     this.steerWheel = [0, 0, 0, 0];
     this.tire = { fx: 0, fy: 0, kappa: 0 };
+    // Lenkhilfe (Einstellung): Räder folgen von selbst der Fahrtrichtung (Nachlauf).
+    // Aus: kein automatisches Gegenlenken, der Fahrer fängt Drifts selbst ab.
+    this.steerAssist = true;
     this.reset(0, 0, 0);
   }
 
@@ -362,12 +365,23 @@ class Car {
     // --- Lenkung: maximaler Einschlag sinkt mit dem Tempo (bleibt nahe am Haftlimit)
     const limit = Math.min(s.maxSteer,
       Math.atan((L * surface.mu * GRAVITY) / Math.max(u * u, 1)) + s.steerSlipMargin);
-    // Rückstellmoment durch Nachlauf: die Räder drehen von selbst in die
-    // Bewegungsrichtung der Vorderachse (wie bei locker gehaltenem Lenkrad).
-    // Der Fahrer lenkt damit relativ zur Fahrtrichtung und fängt Drifts ab.
-    const align = s.steerAlign * Utils.clamp((u - 2) / 3, 0, 1);
+    // Bewegungsrichtung der Vorderachse relativ zur Fahrzeugachse (rechts positiv)
     const travel = Math.atan2(w + r * s.cgToFront, Math.max(Math.abs(u), 0.1));
-    const target = Utils.clamp(input.steer * limit + align * travel, -s.maxSteer, s.maxSteer);
+    let target;
+    if (this.steerAssist) {
+      // Rückstellmoment durch Nachlauf: die Räder drehen von selbst in die
+      // Bewegungsrichtung der Vorderachse (wie bei locker gehaltenem Lenkrad).
+      // Der Fahrer lenkt damit relativ zur Fahrtrichtung und fängt Drifts ab.
+      const align = s.steerAlign * Utils.clamp((u - 2) / 3, 0, 1);
+      target = input.steer * limit + align * travel;
+    } else {
+      // Ohne Lenkhilfe: Einschlag nur vom Fahrer. Beim Gegenlenken (in die
+      // Rutschrichtung) reicht der Einschlag bis über den Driftwinkel hinaus,
+      // sonst ließe sich ein Drift bei Tempo gar nicht abfangen.
+      const counter = input.steer !== 0 && Math.sign(input.steer) === Math.sign(travel);
+      target = input.steer * (counter ? Math.max(limit, Math.abs(travel) + s.counterSteerMargin) : limit);
+    }
+    target = Utils.clamp(target, -s.maxSteer, s.maxSteer);
     const returning = Math.abs(target) < Math.abs(this.steerAngle) ||
       Math.sign(target) !== Math.sign(this.steerAngle);
     const rate = returning ? s.steerReturn : s.steerRate;

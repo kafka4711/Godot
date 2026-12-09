@@ -2,8 +2,8 @@
 
 /** Menüpunkte je Seite: [Aktion, Beschriftung]. Die Aktionen führt Game.menuAction aus. */
 const MENU_ITEMS = {
-  main: [['drive', 'Fahren'], ['garage', 'Garage']],
-  pause: [['resume', 'Weiterfahren'], ['restart', 'Neustart'], ['main', 'Hauptmenü']],
+  main: [['drive', 'Fahren'], ['garage', 'Garage'], ['settings', 'Einstellungen']],
+  pause: [['resume', 'Weiterfahren'], ['restart', 'Neustart'], ['settings', 'Einstellungen'], ['main', 'Hauptmenü']],
   finished: [['restart', 'Neues Rennen'], ['main', 'Hauptmenü']],
 };
 

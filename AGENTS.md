@@ -40,6 +40,7 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/posts.js` | Umfahrbare Leitpfosten (Treffer, Flugphase, Liegenbleiben) | `MarkerPosts`, `POST` |
 | `js/scenery.js` | Streckendeko: jubelnde Zuschauer mit Absperrband (einzelne auf der Piste springen vor dem Auto weg, `reset()` beim Neustart), Richtungstafeln und Strohballen an engen Kurven, Pavillons, Felsen, Büsche; liefert Kollisionskreise (`colliders`) | `TrackScenery`, `SCENERY` |
 | `js/audio.js` | Synthetischer Motorsound (Web Audio), Zylinderzahl und Turbo aus `car.spec` | `EngineSound` |
+| `js/settings.js` | Einstellungen (Lenkhilfe), gespeichert im Browser (`rallye.settings`) | `Settings`, `SETTINGS` |
 | `js/carSelect.js` | Fahrzeugauswahl in der Garage (← →), gespeichert im Browser | `CarSelection` |
 | `js/menu.js` | Menüpunkte (Pfeiltasten, Enter, Maus) für Hauptmenü, Pause und Ergebnis; Garagen-Kamera mit Maus-Drehung | `MenuList`, `GarageOrbit`, `MENU_ITEMS`, `MENU_HINT`, `GARAGE_VIEW` |
 | `js/game.js` | Zustandsautomat, Spielschleife, Kamera, HUD, Rundenwertung | `Game` |
@@ -60,7 +61,7 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 - Modell: vier Räder mit eigener Radlast. Längs- und Querlastverlagerung laufen zum Teil über die Achsgeometrie (Wankzentren, `antiPitch`) und zum Teil über Wank- und Nickbewegung der Karosserie (Federraten, Stabilisatoren, Dämpfung). `car.bodyRoll`/`car.bodyPitch` steuern auch die Darstellung.
 - Reifen: kombinierter Schlupf (Längsschlupf und Schräglaufwinkel teilen sich die Haftung, Form nach Pacejka), Lastempfindlichkeit. Die Räder drehen sich (`car.wheelOmega`): Antrieb, Bremse und Reifenkraft bestimmen die Drehzahl, daraus entstehen Durchdrehen und Blockieren. Die Raddrehzahl wird implizit integriert, damit es auch bei kleinen Geschwindigkeiten stabil bleibt.
 - Antrieb: Drehmomentkurve, Turbo (optional), schleifende Kupplung beim Anfahren, Automatik, Momentenverteilung vorne/hinten (`frontDriveShare`: 1 = Frontantrieb) und Sperrdifferentiale (`centerLock`, `diffLockFront`, `diffLockRear`; 0 = offen).
-- Lenkung: Der Nachlauf dreht die Räder zum Teil in die Bewegungsrichtung der Vorderachse (`steerAlign`), wie bei locker gehaltenem Lenkrad. Ohne diesen Anteil ist das Auto mit der Tastatur am Limit kaum zu halten.
+- Lenkung: Mit Lenkhilfe (`car.steerAssist`, Standard, Einstellung im Menü) dreht der Nachlauf die Räder zum Teil in die Bewegungsrichtung der Vorderachse (`steerAlign`), wie bei locker gehaltenem Lenkrad; das Auto lenkt beim Driften von selbst gegen. Ohne Lenkhilfe lenkt nur der Fahrer; beim Gegenlenken in die Rutschrichtung reicht der Einschlag bis zum Driftwinkel plus `counterSteerMargin`, damit sich Drifts auch bei Tempo abfangen lassen. Tuning-Ziele gelten mit Lenkhilfe.
 - Gerechnet wird in festen Teilschritten von 1/240 s (`PHYSICS`).
 - Der Untergrund wirkt nur über `SURFACES[...].mu` (Haftreibung) und `.roll` (Rollwiderstand).
 - Tuning-Ziele, die nach jeder Physikänderung noch stimmen müssen (Gruppe B): 0–100 km/h auf Schotter etwa 4 s, Höchstgeschwindigkeit etwa 215 km/h, kein Aufschaukeln oder Zittern im Stand, ein Lenkimpuls bei 120–200 km/h klingt ohne Dreher ab. Weitere Autos haben ihre Zielwerte im Kommentar ihres Eintrags in `CARS`.
@@ -75,7 +76,7 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 
 ### Spielzustände (`game.js`)
 
-`menu → countdown → racing → finished`. Zusätzlich `garage` (aus `menu`, Esc/Enter zurück) und `paused`, erreichbar aus `countdown` und `racing`. In `menu`, `paused` und `finished` zeigt `MenuList` die Punkte aus `MENU_ITEMS`; ↑ ↓ wählt, Enter bzw. Klick führt `Game.menuAction` aus (Fahren, Garage, Weiterfahren, Neustart, Hauptmenü).
+`menu → countdown → racing → finished`. Zusätzlich `garage` und `settings` (aus `menu`, Esc zurück) und `paused`, erreichbar aus `countdown` und `racing`. Die Einstellungen aus der Pause sind eine Unterseite von `paused` (`pauseSettings`), das Spiel bleibt dabei eingefroren. In `menu`, `paused` und `finished` zeigt `MenuList` die Punkte aus `MENU_ITEMS`; ↑ ↓ wählt, Enter bzw. Klick führt `Game.menuAction` aus (Fahren, Garage, Weiterfahren, Neustart, Hauptmenü).
 
 ### Rundenwertung
 

@@ -105,6 +105,7 @@ const CARS = {
     steerReturn: 5.0,
     steerSlipMargin: 0.22,   // Einschlag über den kinematischen Kurvenwinkel hinaus
     steerAlign: 0.9,         // Anteil, mit dem die Räder der Fahrtrichtung folgen (Nachlauf)
+    counterSteerMargin: 0.08, // ohne Lenkhilfe: Einschlag beim Gegenlenken über den Driftwinkel hinaus
     steeringRatio: 9,        // Lenkrad zu Radeinschlag (für die Cockpit-Anzeige)
 
     // Motorsound
@@ -206,6 +207,7 @@ const CARS = {
     steerReturn: 4.5,
     steerSlipMargin: 0.22,
     steerAlign: 0.9,
+    counterSteerMargin: 0.08,
     steeringRatio: 15,
 
     // Motorsound
