@@ -49,6 +49,11 @@ class Input {
   get handbrake() {
     return this.isDown('Space');
   }
+
+  /** Nach hinten schauen, solange V gehalten wird */
+  get lookBack() {
+    return this.isDown('KeyV');
+  }
 }
 
 /** Eingabe ohne Tasten – für Countdown und Ziel. */

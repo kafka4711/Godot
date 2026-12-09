@@ -4,12 +4,16 @@ const TOTAL_LAPS = 3;
 const COUNTDOWN_SECONDS = 3;
 const STORAGE_KEY = 'rallye.records';
 
-/** Kameraperspektiven, umschaltbar mit C. */
+/**
+ * Kameraperspektiven, umschaltbar mit C. Mit gehaltener V-Taste blickt jede
+ * Perspektive nach hinten; die Motorhauben-Kamera wechselt dafür ans Heck
+ * (backEye/backLook in lokalen Koordinaten der Karosserie).
+ */
 const CAMERA_MODES = [
   { name: 'Verfolger', dist: 95, height: 40, lookAhead: 45, lookHeight: 14, fov: 62, fovBoost: 14 },
   { name: 'Verfolger weit', dist: 165, height: 100, lookAhead: 60, lookHeight: 10, fov: 62, fovBoost: 14 },
   { name: 'Cockpit', cockpit: true, fov: 72, fovBoost: 8 },
-  { name: 'Motorhaube', hood: true, fov: 66, fovBoost: 12 },
+  { name: 'Motorhaube', hood: true, fov: 66, fovBoost: 12, backEye: [-23, 17, 0], backLook: [-140, 12, 0] },
 ];
 
 class Game {
@@ -73,6 +77,7 @@ class Game {
 
     this.state = 'menu';
     this.cameraMode = 0;
+    this.lookingBack = false;
     this.camHeading = 0;
     this.menuOrbit = 0;
     this.shakeTime = 0;
@@ -494,6 +499,12 @@ class Game {
     }
 
     const mode = CAMERA_MODES[this.cameraMode];
+    // Rückblick (V gedrückt halten): beim Umschalten ohne Nachziehen springen
+    const lookBack = this.state !== 'paused' && this.input.lookBack;
+    if (lookBack !== this.lookingBack) {
+      this.lookingBack = lookBack;
+      this.snapCamera = true;
+    }
     // Sichtfeld wird mit der Geschwindigkeit etwas weiter
     const fov = mode.fov + mode.fovBoost * Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
     camera.fov = this.snapCamera ? fov : camera.fov + (fov - camera.fov) * (1 - Math.exp(-3 * dt));
@@ -511,6 +522,8 @@ class Game {
       const t = this.shakeTime;
       this.camPos.y += (amp + this.landingShake) * (Math.sin(t * 37) + 0.5 * Math.sin(t * 61));
       this.camPos.x += amp * 0.4 * Math.sin(t * 43);
+      // Rückblick: Blickpunkt am Kopf des Fahrers spiegeln (Blick nach hinten)
+      if (lookBack) this.camLook.multiplyScalar(-1).addScaledVector(this.camPos, 2);
       this.camHeading = car.heading;
       this.snapCamera = false;
       camera.position.copy(this.camPos);
@@ -533,13 +546,20 @@ class Game {
       // Motorhaube: fest an der Karosserie, neigt sich mit Gelände und Fahrbewegung
       const body = this.carModel.body;
       this.carModel.root.updateMatrixWorld(true);
-      body.localToWorld(this.camPos.set(12, 19.5, 0));
-      body.localToWorld(this.camLook.set(120, 14, 0));
+      if (lookBack) {
+        body.localToWorld(this.camPos.fromArray(mode.backEye));
+        body.localToWorld(this.camLook.fromArray(mode.backLook));
+      } else {
+        body.localToWorld(this.camPos.set(12, 19.5, 0));
+        body.localToWorld(this.camLook.set(120, 14, 0));
+      }
       body.getWorldQuaternion(this.tmpQuat);
       camera.up.set(0, 1, 0).applyQuaternion(this.tmpQuat);
     } else {
-      this.tmpPos.set(car.x - fx * mode.dist, car.z + mode.height, car.y - fz * mode.dist);
-      this.tmpLook.set(car.x + fx * mode.lookAhead, car.z + mode.lookHeight, car.y + fz * mode.lookAhead);
+      // Rückblick: Kamera vor das Auto setzen und nach hinten schauen
+      const dir = lookBack ? -1 : 1;
+      this.tmpPos.set(car.x - dir * fx * mode.dist, car.z + mode.height, car.y - dir * fz * mode.dist);
+      this.tmpLook.set(car.x + dir * fx * mode.lookAhead, car.z + mode.lookHeight, car.y + dir * fz * mode.lookAhead);
       if (this.snapCamera) {
         this.camPos.copy(this.tmpPos);
         this.camLook.copy(this.tmpLook);

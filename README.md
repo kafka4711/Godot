@@ -21,6 +21,7 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 | ← → / A D        | Lenken                          |
 | Leertaste        | Handbremse (Drift)              |
 | C                | Kamera wechseln (Verfolger, weit, Cockpit, Motorhaube) |
+| V (halten)       | Nach hinten schauen (in jeder Kameraperspektive) |
 | R                | Zurück zum letzten Checkpoint   |
 | P / Esc          | Pause                           |
 | M                | Ton an/aus                      |
