@@ -83,9 +83,9 @@ Beide Autos verwenden fertige 3D-Modelle. Die Originaldateien liegen nicht im Re
 | Auto | Vorlage | Urheber | Lizenz |
 |---|---|---|---|
 | Gruppe B | [„Audi Quattro Race Car“](https://sketchfab.com/3d-models/audi-quattro-race-car-2242b1502ab6476f8a7df89b2b09d715) (`models/audi_quattro_race_car.glb`) | [Nieve5677](https://sketchfab.com/iori308408) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
-| Kompakt 16V | `models/Opel_Corsa_(Mk2)_(B)_3door_1998.obj` (Sketchfab) | **noch eintragen** | **noch ungeklärt** |
+| Kompakt 16V | [„Opel Corsa B 3door 1998“](https://sketchfab.com/3d-models/opel-corsa-b-3door-1998-e79106fd735340a8a295f381ce58e7c8) (`models/Opel_Corsa_(Mk2)_(B)_3door_1998.obj`) | [Nieve5677](https://sketchfab.com/niev) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 
-Änderungen für das Spiel (Pflichtangabe nach CC BY): Dreiecke stark reduziert, Räder und Lenkrad als eigene Teile, alle Marken- und Sponsorenlogos aus Textur und Geometrie entfernt, Lackierung von Orange und Rot auf Gelb umgefärbt, Kennzeichen und Startnummern ersetzt.
+Änderungen für das Spiel (Pflichtangabe nach CC BY): Dreiecke stark reduziert, Räder und Lenkrad als eigene Teile, alle Marken- und Sponsorenlogos aus Textur und Geometrie entfernt, Lackierung des Gruppe-B-Autos von Orange und Rot auf Gelb umgefärbt, Kennzeichen und Startnummern ersetzt.
 
 Die Blender-Skripte in `tools/` wandeln die Vorlagen in Datendateien um (`js/model<Name>Data.js`). Farben, Kennzeichen (Kompakt: K XU 400) und Startnummern setzen `js/bodyGroupB.js` und `js/bodyCompact.js`. Neu erzeugen (Blender 4.x):
 
