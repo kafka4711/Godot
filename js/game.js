@@ -44,7 +44,7 @@ class Game {
     this.world = new World(this.scene, this.track, this.renderer, this.terrain);
     this.slope = { x: 0, y: 0 };
     this.colliders = this.track.trees.map((t) => ({ x: t.x, y: t.y, r: t.r * 0.8 }))
-      .concat(this.world.gatePosts);
+      .concat(this.world.gatePosts, this.world.scenery.colliders);
 
     this.carModel = new CarModel(this.car.spec);
     this.scene.add(this.carModel.root);
@@ -205,6 +205,7 @@ class Game {
     this.dust.clear();
     this.skids.clear();
     this.world.markerPosts.reset();
+    this.world.scenery.reset();
     this.prevWheels = null;
   }
 
@@ -673,6 +674,7 @@ class Game {
     const cockpit = !this.inMenu && CAMERA_MODES[this.cameraMode].cockpit === true;
     this.carModel.setCockpitView(cockpit);
     this.carModel.update(this.car, this.state === 'paused' ? 0 : dt);
+    this.world.scenery.update(this.state === 'paused' ? 0 : dt, this.car);
     this.updateCamera(this.state === 'paused' ? 0 : dt);
     this.world.followSun(this.car.x, this.car.y, this.car.z);
     this.dust.setScale(this.renderer.domElement.height, this.camera.fov);

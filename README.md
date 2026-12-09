@@ -35,6 +35,7 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 - 3D-Grafik mit Echtzeit-Schatten, Nebel und Bergpanorama
 - Hügeliges Gelände mit Kuppen, über die das Auto springt
 - Leitpfosten, die beim Anfahren umfliegen
+- Zuschauer an Start, Checkpoints und engen Kurven, die beim Vorbeifahren jubeln; einzelne stehen auf der Piste und springen vor dem Auto hinter das Absperrband; Richtungstafeln, Strohballen, Pavillons, Felsen und Büsche
 - Rallyeauto mit lenkenden, drehenden Rädern, das in Kurven wankt und beim Bremsen nickt
 - Startmenü mit „Fahren“ und „Garage“; Pausemenü mit Weiterfahren, Neustart und Rückkehr ins Hauptmenü
 - Zwei Autos zur Wahl (in der Garage mit ← →, das Auto lässt sich mit der Maus von allen Seiten ansehen): ein Gruppe-B-Allradler nach dem Vorbild des S1 E2 und ein kompakter Fronttriebler nach dem Vorbild des Corsa B GSi mit Rallyefahrwerk
@@ -129,6 +130,7 @@ js/carSelect.js     Fahrzeugauswahl in der Garage
 js/menu.js          Menüpunkte (Hauptmenü, Pause, Ergebnis) und Kamera der Garage
 js/world.js         3D-Szenerie: Licht, Boden, Piste, Tore, Bäume, Berge
 js/effects.js       Staubpartikel und Reifenspuren
+js/scenery.js       Zuschauer und Streckendeko
 js/audio.js         Motorsound
 js/game.js          Spielablauf, Kamera, HUD
 tools/              Umwandlung von 3D-Modellen (Blender-Skripte, nicht Teil des Spiels)

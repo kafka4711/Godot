@@ -164,7 +164,7 @@ _Umgesetzt: Hauptmenü mit „Fahren“ und „Garage“ (↑ ↓, Enter oder Ma
 - [ ] 🟡 Weitere Strecken und ein Menü zur Streckenwahl
 - [ ] 🟡 Wetter und Tageszeit (Regen, Schnee, Abenddämmerung)
 - [x] 🟢 Mehrere Autos mit unterschiedlichen Fahreigenschaften (Gruppe B und Kompakt 16V, Auswahl im Menü)
-- [ ] 🟢 Zuschauer und mehr Streckendeko
+- [x] 🟢 Zuschauer und mehr Streckendeko (`js/scenery.js`: jubelnde Zuschauer mit Absperrband, einzelne auf der Piste springen vor dem Auto weg, Richtungstafeln und Strohballen an den engsten Kurven, Pavillons, Felsen, Büsche; im Browser noch anzuspielen)
 
 ### v1.0 – Fertiges Spiel
 - [ ] 🟡 Schadensmodell oder Zeitstrafen bei Kollisionen

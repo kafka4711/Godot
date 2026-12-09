@@ -38,6 +38,7 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/world.js` | 3D-Szenerie: Himmel, Licht, Boden, Piste, Tore, Bäume, Berge | `World`, `makeTexture` |
 | `js/effects.js` | Staubpartikel (Shader) und Reifenspuren (InstancedMesh) | `Dust`, `SkidMarks` |
 | `js/posts.js` | Umfahrbare Leitpfosten (Treffer, Flugphase, Liegenbleiben) | `MarkerPosts`, `POST` |
+| `js/scenery.js` | Streckendeko: jubelnde Zuschauer mit Absperrband (einzelne auf der Piste springen vor dem Auto weg, `reset()` beim Neustart), Richtungstafeln und Strohballen an engen Kurven, Pavillons, Felsen, Büsche; liefert Kollisionskreise (`colliders`) | `TrackScenery`, `SCENERY` |
 | `js/audio.js` | Synthetischer Motorsound (Web Audio), Zylinderzahl und Turbo aus `car.spec` | `EngineSound` |
 | `js/carSelect.js` | Fahrzeugauswahl in der Garage (← →), gespeichert im Browser | `CarSelection` |
 | `js/menu.js` | Menüpunkte (Pfeiltasten, Enter, Maus) für Hauptmenü, Pause und Ergebnis; Garagen-Kamera mit Maus-Drehung | `MenuList`, `GarageOrbit`, `MENU_ITEMS`, `MENU_HINT`, `GARAGE_VIEW` |

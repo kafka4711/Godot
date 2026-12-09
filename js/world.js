@@ -43,6 +43,9 @@ class World {
     track.checkpoints.forEach((cp, i) => this.addGate(cp, `CHECKPOINT ${i + 1}`, '#f5c542', '#111111'));
     this.addTrees();
     this.addMountains();
+    // Zuschauer und Streckendeko (js/scenery.js); Tor- und Leitpfosten bleiben frei
+    this.scenery = new TrackScenery(scene, track, terrain,
+      this.gatePosts.concat(this.postSpots.map((p) => ({ x: p.x, y: p.z, r: 3 }))));
   }
 
   // ---------------------------------------------------------------- Himmel & Licht
@@ -235,6 +238,7 @@ class World {
       const n = track.normalAt(i);
       for (const s of [-1, 1]) spots.push({ x: p.x + n.x * off * s, z: p.y + n.y * off * s });
     }
+    this.postSpots = spots;
     // Umfahrbar: Treffer und Flugphase berechnet MarkerPosts (js/posts.js)
     this.markerPosts = new MarkerPosts(this.scene, spots, (x, z) => this.terrain.heightAt(x, z));
   }
