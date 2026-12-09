@@ -80,7 +80,7 @@ class MarkerPosts {
   /** Prüft Treffer durch das Auto und bewegt umfallende Pfosten. */
   update(dt, car) {
     let changed = false;
-    const reach = CAR.radius + POST.hitRadius;
+    const reach = car.spec.radius + POST.hitRadius;
     const gravity = GRAVITY * WORLD_SCALE;
 
     this.posts.forEach((p, i) => {

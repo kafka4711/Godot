@@ -1,89 +1,64 @@
 'use strict';
 
-/** Maßstab: 1 Meter entspricht WORLD_SCALE Welt-Einheiten. */
-const WORLD_SCALE = 10.5;
-const GRAVITY = 9.81;
-
-/**
- * Fahrzeugdaten, orientiert am Gruppe-B-Rallyeauto S1 E2 (1985):
- * 1090 kg Leergewicht, 2,1-l-Fünfzylinder-Turbo mit ca. 350 kW (≈ 480 PS)
- * bei 8000/min und ca. 480 Nm, permanenter Allradantrieb, 6-Gang-Getriebe,
- * Radstand 2224 mm, 0–100 km/h in ca. 3,1 s (auf Asphalt).
- * Getriebeübersetzungen, Schwerpunkt und Reifenwerte sind plausible Schätzungen.
- *
- * Physikwerte in SI-Einheiten (m, kg, s, N), Abmessungen für Darstellung und
- * Kollision in Welt-Einheiten.
- */
-const CAR = {
-  // Darstellung / Kollision (Welt-Einheiten)
-  length: 44,
-  width: 24,
-  radius: 16,
-  wheelRadius: 7,
-
-  // Masse und Geometrie
-  mass: 1170,            // kg: 1090 kg + Fahrer
-  inertia: 1450,         // kg·m², Trägheitsmoment um die Hochachse (≈ m·a·b, kurzer Radstand)
-  wheelbase: 2.224,      // m
-  cgToFront: 1.07,       // m, Schwerpunkt → Vorderachse
-  cgHeight: 0.45,        // m
-  tireRadius: 0.32,      // m
-
-  // Motor: Drehmomentkurve [U/min, Nm] bei vollem Ladedruck
-  torqueCurve: [
-    [1000, 160], [2500, 230], [3500, 340], [4500, 455], [5500, 480],
-    [6500, 470], [7500, 445], [8000, 420], [8400, 380],
-  ],
-  idleRpm: 1000,
-  maxRpm: 8400,
-  launchRpm: 5000,       // Drehzahl beim Anfahren mit schleifender Kupplung
-  turboLag: 0.35,        // s bis voller Ladedruck
-  baseBoost: 0.45,       // Anteil des Drehmoments ohne Ladedruck
-
-  // Getriebe (geschätzt, ausgelegt auf ca. 215 km/h Höchstgeschwindigkeit)
-  gears: [3.5, 2.3, 1.7, 1.33, 1.08, 0.88],
-  reverseGear: 3.4,
-  finalDrive: 5.35,
-  driveEfficiency: 0.85,
-  shiftUpRpm: 7900,
-  shiftDownRpm: 4200,
-  shiftTime: 0.12,       // s ohne Antrieb beim Schalten
-  frontDriveShare: 0.38, // Antriebsverteilung vorne/hinten (hecklastig: mit Gas eindrehen)
-  minLongShareRear: 0.45, // Mindestanteil der Haftung für Antrieb hinten, auch in voller Kurvenfahrt
-
-  // Bremsen und Widerstände
-  brakeForce: 15000,     // N gesamt (wird durch die Haftung begrenzt)
-  brakeFront: 0.62,
-  handbrakeMu: 0.75,     // Gleitreibung der blockierten Hinterräder (Anteil von μ)
-  dragCoeff: 0.48,       // ½·ρ·cw·A
-  engineBrake: 900,      // N
-
-  // Lenkung (Radeinschlag in rad)
-  maxSteer: 0.6,
-  steerRate: 3.6,
-  steerReturn: 5.0,
-  steerSlipMargin: 0.22, // zusätzlicher Einschlag über den kinematischen Kurvenwinkel hinaus
-  steeringRatio: 9,      // Lenkrad zu Radeinschlag (für die Cockpit-Anzeige)
-
-  // Reifen (vereinfachte Pacejka-Formel: F = μ·Fz·sin(C·atan(B·α))).
-  // Vorne etwas weicher als hinten: leicht untersteuernd und bei hohem Tempo
-  // stabil (mit weicheren Hinterreifen würde das Auto ab ca. 115 km/h instabil).
-  // Das willige Einlenken kommt aus Lenkung, Gierträgheit und Kraftverteilung.
-  tireBFront: 9.5,
-  tireBRear: 10,
-  tireC: 1.45,
-};
-
-/** Höchstgeschwindigkeit in Welt-Einheiten/s (Drehzahlbegrenzer im 6. Gang). */
-CAR.maxSpeed = ((CAR.maxRpm / 60) * 2 * Math.PI * CAR.tireRadius) /
-  (CAR.gears[CAR.gears.length - 1] * CAR.finalDrive) * WORLD_SCALE;
-
 const RPM_PER_RADS = 60 / (2 * Math.PI);
 const NO_SLOPE = Object.freeze({ x: 0, y: 0 });
 
-/** Fahrphysik (Einspurmodell mit Reifenkräften) in der Ebene, x/y = 3D x/z. */
+/** Feste Werte des Physikmodells, unabhängig vom Auto. */
+const PHYSICS = {
+  stepsPerSecond: 240,     // feste Teilschritte für Reifen und Fahrwerk
+  minLongSpeed: 1.5,       // m/s, Untergrenze im Nenner des Längsschlupfs
+  minLatSpeed: 2,          // m/s, Untergrenze im Nenner des Schräglaufwinkels
+  diffStiffness: 120,      // Nm je rad/s Drehzahlunterschied im Sperrdifferential
+  brakeRamp: 6,            // 1/s, Druckaufbau der Bremse (Tastatur ist nur an/aus)
+  stopSpeed: 0.4,          // m/s, darunter kommt das Auto ohne Gas zur Ruhe
+  downshiftDelay: 1,       // s, frühestes Zurückschalten nach dem Hochschalten
+};
+
+// Reihenfolge der Räder: vorne links, vorne rechts, hinten links, hinten rechts
+const WHEEL_FL = 0;
+const WHEEL_FR = 1;
+const WHEEL_RL = 2;
+const WHEEL_RR = 3;
+
+/**
+ * Fahrphysik in der Ebene (x/y = 3D x/z) mit vier Rädern:
+ * - Radlasten aus statischer Verteilung, Längs- und Querlastverlagerung. Der
+ *   elastische Anteil läuft über Wank- und Nickbewegung der Karosserie (Federn,
+ *   Stabilisatoren, Dämpfer), der Rest über die Achsgeometrie (Wankzentren).
+ * - Reifen mit kombiniertem Schlupf (Längsschlupf und Schräglaufwinkel teilen
+ *   sich die Haftung) und Lastempfindlichkeit.
+ * - Drehende Räder: Antrieb, Bremse und Reifenkraft bestimmen die Raddrehzahl,
+ *   daraus ergeben sich Durchdrehen und Blockieren.
+ * - Antriebsstrang mit Drehmomentkurve, Turbo, Kupplung, Automatikgetriebe,
+ *   Längsverteilung (Allrad) und Achsdifferentialen mit einstellbarer Sperre.
+ */
 class Car {
-  constructor() {
+  constructor(spec) {
+    this.spec = spec;
+    // Lage der Radaufstandspunkte relativ zum Schwerpunkt (m): vorne +, rechts +
+    const a = spec.cgToFront;
+    const b = spec.cgToRear;
+    const tf = spec.trackFront / 2;
+    const tr = spec.trackRear / 2;
+    this.wheelPos = [[a, -tf], [a, tf], [-b, -tr], [-b, tr]];
+    const fs = spec.frontDriveShare;
+    this.driveShare = [fs / 2, fs / 2, (1 - fs) / 2, (1 - fs) / 2];
+    this.peakSlipTan = [
+      Math.tan(spec.peakSlipAngleFront), Math.tan(spec.peakSlipAngleFront),
+      Math.tan(spec.peakSlipAngleRear), Math.tan(spec.peakSlipAngleRear),
+    ];
+    // Formfaktor so, dass die Kraft bei s = 1 ihr Maximum erreicht
+    this.tireB = Math.tan(Math.PI / (2 * spec.tireC));
+    this.nominalLoad = (spec.mass * GRAVITY) / 4;
+    const rollStiff = spec.rollStiffFront + spec.rollStiffRear;
+    this.rollDamping = 2 * spec.dampingRatio * Math.sqrt(rollStiff * spec.rollInertia);
+    this.pitchDamping = 2 * spec.dampingRatio * Math.sqrt(spec.pitchStiff * spec.pitchInertia);
+
+    // Arbeitsspeicher pro Rad (wird in jedem Teilschritt überschrieben)
+    this.wheelTorque = [0, 0, 0, 0];
+    this.wheelInertiaEff = [0, 0, 0, 0];
+    this.steerWheel = [0, 0, 0, 0];
+    this.tire = { fx: 0, fy: 0, kappa: 0 };
     this.reset(0, 0, 0);
   }
 
@@ -94,22 +69,33 @@ class Car {
     this.vx = 0;            // Welt-Einheiten/s
     this.vy = 0;
     this.yawRate = 0;       // rad/s
-    this.steerAngle = 0;    // Radeinschlag in rad
+    this.steerAngle = 0;    // Radeinschlag in rad (Mitte der Vorderachse)
     this.steer = 0;         // −1 … 1 (Anteil vom maximalen Einschlag)
     this.gear = 1;          // −1 = Rückwärtsgang
-    this.rpm = CAR.idleRpm;
+    this.rpm = this.spec.idleRpm;
     this.boost = 0;
     this.shiftTimer = 0;
-    this.longAccel = 0;     // m/s², für die Achslastverlagerung
+    this.sinceUpshift = 0;
+    this.brakeLevel = 0;    // 0 … 1, Bremsdruck
     this.vF = 0;            // Welt-Einheiten/s längs
     this.vR = 0;            // Welt-Einheiten/s quer
     this.accelF = 0;        // Welt-Einheiten/s² längs
     this.slip = 0;
     this.wheelspin = false;
     this.spinAmount = 0;
-    this.fyFPrev = 0;
-    this.fyRPrev = 0;
     this.throttle = 0;
+    // Räder: Drehzahl (rad/s), Radlast (N), Längsschlupf
+    this.wheelOmega = [0, 0, 0, 0];
+    this.wheelLoad = [0, 0, 0, 0];
+    this.wheelSlip = [0, 0, 0, 0];
+    // Beschleunigung im Fahrzeugsystem (m/s²) aus dem letzten Teilschritt
+    this.ax = 0;
+    this.ay = 0;
+    // Karosserie: Wankwinkel (> 0: rechte Seite tiefer) und Nickwinkel (> 0: Nase hoch)
+    this.bodyRoll = 0;
+    this.bodyRollRate = 0;
+    this.bodyPitch = 0;
+    this.bodyPitchRate = 0;
     // Höhe über Grund (Welt-Einheiten) – wird vom Spiel aus dem Gelände gesetzt
     this.z = 0;
     this.vz = 0;
@@ -136,8 +122,7 @@ class Car {
    */
   update(dt, input, surface, slope = NO_SLOPE) {
     const vFBefore = this.vF;
-    // Feste kleine Teilschritte halten das Reifenmodell stabil
-    const steps = Math.max(1, Math.ceil(dt * 240));
+    const steps = Math.max(1, Math.ceil(dt * PHYSICS.stepsPerSecond));
     const h = dt / steps;
     this.spinAmount = 0;
     for (let i = 0; i < steps; i++) this.step(h, input, surface, slope);
@@ -149,11 +134,11 @@ class Car {
     this.vR = this.vx * -fy + this.vy * fx;
     this.slip = Math.abs(this.vR);
     this.accelF = dt > 0 ? (this.vF - vFBefore) / dt : 0;
-    this.steer = this.steerAngle / CAR.maxSteer;
+    this.steer = this.steerAngle / this.spec.maxSteer;
   }
 
-  static torqueAt(rpm) {
-    const c = CAR.torqueCurve;
+  torqueAt(rpm) {
+    const c = this.spec.torqueCurve;
     if (rpm <= c[0][0]) return c[0][1];
     for (let i = 1; i < c.length; i++) {
       if (rpm <= c[i][0]) {
@@ -164,17 +149,20 @@ class Car {
     return c[c.length - 1][1];
   }
 
+  /** Gesamtübersetzung; im Rückwärtsgang negativ (Räder drehen andersherum). */
   gearRatio(gear) {
-    if (gear === -1) return CAR.reverseGear * CAR.finalDrive;
-    return CAR.gears[gear - 1] * CAR.finalDrive;
+    const s = this.spec;
+    if (gear === -1) return -s.reverseGear * s.finalDrive;
+    return s.gears[gear - 1] * s.finalDrive;
   }
 
-  /** Motordrehzahl, die sich aus der Radgeschwindigkeit u (m/s) ergibt. */
+  /** Motordrehzahl, die sich aus der Fahrgeschwindigkeit u (m/s) ergibt. */
   rpmFromSpeed(u, gear) {
-    return (Math.abs(u) / CAR.tireRadius) * this.gearRatio(gear) * RPM_PER_RADS;
+    return (Math.abs(u) / this.spec.tireRadius) * Math.abs(this.gearRatio(gear)) * RPM_PER_RADS;
   }
 
   updateGearbox(h, u, speed, input) {
+    const s = this.spec;
     // Gangwechsel vorwärts ↔ rückwärts nur im (fast) Stillstand. Solange das
     // Auto noch rutscht – auch rückwärts nach einem Dreher – bremst die Taste.
     if (this.gear >= 1 && input.brake && !input.throttle && speed < 0.5) {
@@ -190,29 +178,175 @@ class Car {
       return;
     }
     if (this.gear < 1) return;
+    this.sinceUpshift += h;
+    // Geschaltet wird nach der Fahrgeschwindigkeit, nicht nach durchdrehenden
+    // Rädern; zurück frühestens PHYSICS.downshiftDelay nach dem Hochschalten
     const rpm = this.rpmFromSpeed(u, this.gear);
-    if (this.gear < CAR.gears.length && rpm > CAR.shiftUpRpm) {
+    if (this.gear < s.gears.length && rpm > s.shiftUpRpm) {
       this.gear++;
-      this.shiftTimer = CAR.shiftTime;
-    } else if (this.gear > 1 && rpm < CAR.shiftDownRpm &&
-               this.rpmFromSpeed(u, this.gear - 1) < CAR.shiftUpRpm - 600) {
+      this.shiftTimer = s.shiftTime;
+      this.sinceUpshift = 0;
+    } else if (this.gear > 1 && rpm < s.shiftDownRpm &&
+               this.sinceUpshift > PHYSICS.downshiftDelay &&
+               this.rpmFromSpeed(u, this.gear - 1) < s.shiftUpRpm - 600) {
       this.gear--;
-      this.shiftTimer = CAR.shiftTime * 0.6;
+      this.shiftTimer = s.shiftTime * 0.6;
     }
   }
 
-  /** Seitenkraft eines Reifens (positiv = nach rechts) für Schräglaufwinkel alpha. */
-  static lateralForce(alpha, maxForce, stiffness) {
-    return -maxForce * Math.sin(CAR.tireC * Math.atan(stiffness * alpha));
+  /**
+   * Reifenkraft im Radsystem bei Raddrehzahl omega. vl/vt: Geschwindigkeit des
+   * Aufstandspunkts längs/quer zum Rad (m/s), fMax: μ·Fz. Ergebnis in this.tire
+   * (fx vorwärts, fy nach rechts positiv).
+   */
+  tireForce(i, omega, vl, vt, fMax) {
+    const s = this.spec;
+    const kappa = (omega * s.tireRadius - vl) / Math.max(Math.abs(vl), PHYSICS.minLongSpeed);
+    const tanAlpha = vt / Math.max(Math.abs(vl), PHYSICS.minLatSpeed);
+    const sx = kappa / s.peakSlipRatio;
+    const sy = tanAlpha / this.peakSlipTan[i];
+    const sn = Math.hypot(sx, sy);
+    const out = this.tire;
+    out.kappa = kappa;
+    if (sn < 1e-9) {
+      out.fx = 0;
+      out.fy = 0;
+      return out;
+    }
+    const f = fMax * Math.sin(s.tireC * Math.atan(this.tireB * sn));
+    out.fx = (f * sx) / sn;
+    out.fy = (-f * sy) / sn;
+    return out;
+  }
+
+  /** Radlasten aus statischer Verteilung, Längs- und Querlastverlagerung. */
+  updateWheelLoads() {
+    const s = this.spec;
+    const m = s.mass;
+    const L = s.wheelbase;
+    const a = s.cgToFront;
+    const b = s.cgToRear;
+    const load = this.wheelLoad;
+
+    // Längs: Anteil über die Achsgeometrie sofort, Rest über das Nicken der Karosserie
+    const longGeo = (m * this.ax * s.cgHeight * s.antiPitch) / L;
+    const longEl = (s.pitchStiff * this.bodyPitch + this.pitchDamping * this.bodyPitchRate) / L;
+    const dLong = (longGeo + longEl) / 2;
+
+    // Quer: elastisch über Wankwinkel und Dämpfer, geometrisch über die Wankzentren
+    const rollStiff = s.rollStiffFront + s.rollStiffRear;
+    const rollMoment = (k) => k * this.bodyRoll + (this.rollDamping * k / rollStiff) * this.bodyRollRate;
+    const dFront = rollMoment(s.rollStiffFront) / s.trackFront -
+      (m * this.ay * (b / L) * s.rollCentreFront) / s.trackFront;
+    const dRear = rollMoment(s.rollStiffRear) / s.trackRear -
+      (m * this.ay * (a / L) * s.rollCentreRear) / s.trackRear;
+
+    const front = (m * GRAVITY * b) / L / 2;
+    const rear = (m * GRAVITY * a) / L / 2;
+    load[WHEEL_FL] = Math.max(0, front - dLong - dFront);
+    load[WHEEL_FR] = Math.max(0, front - dLong + dFront);
+    load[WHEEL_RL] = Math.max(0, rear + dLong - dRear);
+    load[WHEEL_RR] = Math.max(0, rear + dLong + dRear);
+  }
+
+  /** Wank- und Nickbewegung der Karosserie (Feder-Dämpfer-Systeme). */
+  updateBody(h) {
+    const s = this.spec;
+    const m = s.mass;
+    const L = s.wheelbase;
+    // Hebelarm zwischen Schwerpunkt und Wankachse
+    const rollArm = s.cgHeight - (s.rollCentreFront * s.cgToRear + s.rollCentreRear * s.cgToFront) / L;
+    const rollStiff = s.rollStiffFront + s.rollStiffRear;
+    const rollAcc = (-m * this.ay * rollArm + (m * GRAVITY * rollArm - rollStiff) * this.bodyRoll -
+      this.rollDamping * this.bodyRollRate) / s.rollInertia;
+    this.bodyRollRate += rollAcc * h;
+    this.bodyRoll += this.bodyRollRate * h;
+
+    const pitchAcc = (m * this.ax * s.cgHeight * (1 - s.antiPitch) - s.pitchStiff * this.bodyPitch -
+      this.pitchDamping * this.bodyPitchRate) / s.pitchInertia;
+    this.bodyPitchRate += pitchAcc * h;
+    this.bodyPitch += this.bodyPitchRate * h;
+  }
+
+  /**
+   * Motor, Kupplung und Differentiale: Antriebsmoment je Rad (this.wheelTorque)
+   * und wirksame Trägheit je Rad inklusive mitgedrehtem Motor (this.wheelInertiaEff).
+   */
+  updateDrivetrain(h, throttle) {
+    const s = this.spec;
+    const G = this.gearRatio(this.gear);
+    const omega = this.wheelOmega;
+    const share = this.driveShare;
+
+    let wheelAvg = 0;
+    for (let i = 0; i < 4; i++) wheelAvg += share[i] * omega[i];
+    // Motordrehzahl, die die angetriebenen Räder vorgeben (> 0 in Gangrichtung)
+    const signedRpm = wheelAvg * G * RPM_PER_RADS;
+    const lowGear = this.gear === 1 || this.gear === -1;
+
+    this.boost = Utils.clamp(this.boost + ((throttle ? 1 : 0) - this.boost) * (h / s.turboLag) * 3, 0, 1);
+    const boostFactor = s.baseBoost + (1 - s.baseBoost) * this.boost;
+
+    let engineTorque = 0;
+    let engaged = false;
+    let targetRpm = s.idleRpm;
+    if (this.shiftTimer > 0) {
+      // Kupplung offen während des Schaltens
+      targetRpm = Math.max(s.idleRpm, signedRpm);
+    } else if (lowGear && signedRpm < (throttle ? s.launchRpm : s.idleRpm * 1.2)) {
+      // Anfahren: Kupplung schleift und überträgt das Motormoment bei Anfahrdrehzahl
+      if (throttle) {
+        targetRpm = s.launchRpm;
+        engineTorque = this.torqueAt(this.rpm) * boostFactor;
+      }
+    } else {
+      engaged = true;
+      const rpm = Math.max(signedRpm, s.idleRpm);
+      if (throttle && signedRpm < s.maxRpm) {
+        engineTorque = this.torqueAt(rpm) * boostFactor;
+      } else {
+        // Schleppmoment (auch am Drehzahlbegrenzer)
+        engineTorque = -s.engineBrake * (0.3 + 0.7 * Math.min(rpm / s.maxRpm, 1));
+      }
+    }
+    if (engaged) {
+      this.rpm = Utils.clamp(signedRpm, s.idleRpm, s.maxRpm);
+    } else {
+      this.rpm += (Math.min(targetRpm, s.maxRpm) - this.rpm) * (1 - Math.exp(-15 * h));
+    }
+
+    const driveTorque = engineTorque * G * s.driveEfficiency;
+    const engineInertia = engaged ? s.engineInertia * G * G : 0;
+    for (let i = 0; i < 4; i++) {
+      this.wheelTorque[i] = driveTorque * share[i];
+      this.wheelInertiaEff[i] = s.wheelInertia + engineInertia * share[i];
+    }
+
+    // Sperrdifferentiale: Moment von der schnelleren zur langsameren Seite,
+    // begrenzt durch den Sperrwert (Anteil des Moments, das durch das Differential geht)
+    if (s.centerLock > 0) this.applyDiff([WHEEL_FL, WHEEL_FR], [WHEEL_RL, WHEEL_RR], s.centerLock);
+    this.applyDiff([WHEEL_FL], [WHEEL_FR], s.diffLockFront);
+    this.applyDiff([WHEEL_RL], [WHEEL_RR], s.diffLockRear);
+  }
+
+  /** Sperrwirkung zwischen zwei Radgruppen (je eine Achsseite oder je eine Achse). */
+  applyDiff(left, right, lock) {
+    const T = this.wheelTorque;
+    const W = this.wheelOmega;
+    const sum = (list, arr) => list.reduce((acc, i) => acc + arr[i], 0);
+    const total = Math.abs(sum(left, T) + sum(right, T));
+    if (lock <= 0 || total === 0) return;
+    const dOmega = sum(left, W) / left.length - sum(right, W) / right.length;
+    const t = Utils.clamp(PHYSICS.diffStiffness * dOmega, -lock * total, lock * total);
+    for (const i of left) T[i] -= t / left.length;
+    for (const i of right) T[i] += t / right.length;
   }
 
   step(h, input, surface, slope) {
+    const s = this.spec;
     const S = WORLD_SCALE;
-    const m = CAR.mass;
-    const mu = surface.mu;
-    const L = CAR.wheelbase;
-    const a = CAR.cgToFront;
-    const b = L - a;
+    const m = s.mass;
+    const L = s.wheelbase;
 
     const fx = Math.cos(this.heading);
     const fy = Math.sin(this.heading);
@@ -222,19 +356,27 @@ class Car {
     let vym = this.vy / S;
     const u = vxm * fx + vym * fy;   // längs, m/s
     const w = vxm * rx + vym * ry;   // quer (rechts positiv), m/s
-    let r = this.yawRate;
+    const r = this.yawRate;
     const speed = Math.hypot(u, w);
 
     // --- Lenkung: maximaler Einschlag sinkt mit dem Tempo (bleibt nahe am Haftlimit)
-    const limit = Math.min(CAR.maxSteer, Math.atan((L * mu * GRAVITY) / Math.max(u * u, 1)) + CAR.steerSlipMargin);
-    const target = input.steer * limit;
+    const limit = Math.min(s.maxSteer,
+      Math.atan((L * surface.mu * GRAVITY) / Math.max(u * u, 1)) + s.steerSlipMargin);
+    // Rückstellmoment durch Nachlauf: die Räder drehen von selbst in die
+    // Bewegungsrichtung der Vorderachse (wie bei locker gehaltenem Lenkrad).
+    // Der Fahrer lenkt damit relativ zur Fahrtrichtung und fängt Drifts ab.
+    const align = s.steerAlign * Utils.clamp((u - 2) / 3, 0, 1);
+    const travel = Math.atan2(w + r * s.cgToFront, Math.max(Math.abs(u), 0.1));
+    const target = Utils.clamp(input.steer * limit + align * travel, -s.maxSteer, s.maxSteer);
     const returning = Math.abs(target) < Math.abs(this.steerAngle) ||
       Math.sign(target) !== Math.sign(this.steerAngle);
-    const rate = returning ? CAR.steerReturn : CAR.steerRate;
+    const rate = returning ? s.steerReturn : s.steerRate;
     this.steerAngle += Utils.clamp(target - this.steerAngle, -rate * h, rate * h);
-    const d = this.steerAngle;
-    const cosD = Math.cos(d);
-    const sinD = Math.sin(d);
+    // Ackermann: das kurveninnere Rad schlägt stärker ein
+    const tanD = Math.tan(this.steerAngle);
+    const half = s.trackFront / 2;
+    this.steerWheel[WHEEL_FL] = Math.atan((L * tanD) / (L + half * tanD));
+    this.steerWheel[WHEEL_FR] = Math.atan((L * tanD) / (L - half * tanD));
 
     // --- Getriebe und Pedale (im Rückwärtsgang sind Gas und Bremse vertauscht)
     this.updateGearbox(h, u, speed, input);
@@ -242,78 +384,60 @@ class Car {
     const throttle = reverse ? input.brake : input.throttle;
     const brake = reverse ? input.throttle : input.brake;
     this.throttle = throttle ? 1 : 0;
+    this.brakeLevel = Utils.clamp(this.brakeLevel + (brake ? 1 : -1) * PHYSICS.brakeRamp * h, 0, 1);
 
-    // --- Motor
-    this.boost = Utils.clamp(this.boost + ((throttle ? 1 : 0) - this.boost) * (h / CAR.turboLag) * 3, 0, 1);
-    const wheelRpm = this.rpmFromSpeed(u, this.gear);
-    const lowGear = this.gear === 1 || reverse;
-    let targetRpm = Math.max(wheelRpm, CAR.idleRpm);
-    if (throttle && lowGear) targetRpm = Math.max(targetRpm, CAR.launchRpm);
-    if (throttle) targetRpm = Math.max(targetRpm, wheelRpm + 1500 * this.spinAmount);
-    targetRpm = Math.min(targetRpm, CAR.maxRpm);
-    this.rpm += (targetRpm - this.rpm) * (1 - Math.exp(-15 * h));
+    this.updateDrivetrain(h, throttle);
+    this.updateWheelLoads();
 
-    let drive = 0;
-    if (throttle && this.shiftTimer <= 0 && wheelRpm < CAR.maxRpm) {
-      const torque = Car.torqueAt(this.rpm) * (CAR.baseBoost + (1 - CAR.baseBoost) * this.boost);
-      drive = (torque * this.gearRatio(this.gear) * CAR.driveEfficiency) / CAR.tireRadius;
-      if (reverse) drive = -drive;
-    } else if (!throttle && !reverse && Math.abs(u) > 1) {
-      drive = -Math.sign(u) * CAR.engineBrake;
+    // --- Räder: Drehzahl implizit integrieren (stabil auch bei großer Reifensteifigkeit),
+    // dann Bremse als Reibmoment, das das Rad höchstens bis zum Stillstand abbremst
+    let forceX = 0;
+    let forceY = 0;
+    let torque = 0;
+    const R = s.tireRadius;
+    for (let i = 0; i < 4; i++) {
+      const [px, py] = this.wheelPos[i];
+      const d = this.steerWheel[i];
+      const cosD = Math.cos(d);
+      const sinD = Math.sin(d);
+      const vxp = u - r * py;
+      const vyp = w + r * px;
+      const vl = vxp * cosD + vyp * sinD;
+      const vt = -vxp * sinD + vyp * cosD;
+      const load = this.wheelLoad[i];
+      const sens = Utils.clamp(1 - s.loadSensitivity * (load / this.nominalLoad - 1), 0.6, 1.2);
+      const fMax = surface.mu * sens * load;
+
+      const inertia = this.wheelInertiaEff[i];
+      const omega0 = this.wheelOmega[i];
+      const fx0 = this.tireForce(i, omega0, vl, vt, fMax).fx;
+      const dw = Math.max(0.05, Math.abs(omega0) * 1e-3);
+      const stiff = Math.max(0, (this.tireForce(i, omega0 + dw, vl, vt, fMax).fx - fx0) / dw);
+      let omega = omega0 + (h * (this.wheelTorque[i] - R * fx0)) / (inertia + h * R * stiff);
+
+      const front = i < 2;
+      let brakeTorque = this.brakeLevel * s.brakeTorque * (front ? s.brakeFront : 1 - s.brakeFront) / 2;
+      if (!front && input.handbrake) brakeTorque += s.handbrakeTorque / 2;
+      const brakeStep = (h * brakeTorque) / inertia;
+      omega = Math.abs(omega) <= brakeStep ? 0 : omega - Math.sign(omega) * brakeStep;
+      this.wheelOmega[i] = omega;
+
+      const t = this.tireForce(i, omega, vl, vt, fMax);
+      this.wheelSlip[i] = t.kappa;
+      if (throttle && this.wheelTorque[i] !== 0 && t.kappa > s.peakSlipRatio) {
+        this.spinAmount = Math.max(this.spinAmount,
+          Utils.clamp((t.kappa - s.peakSlipRatio) / (3 * s.peakSlipRatio), 0, 1));
+      }
+      const fxb = t.fx * cosD - t.fy * sinD;
+      const fyb = t.fx * sinD + t.fy * cosD;
+      forceX += fxb;
+      forceY += fyb;
+      torque += px * fyb - py * fxb;
     }
 
-    // --- Achslasten mit Lastverlagerung beim Beschleunigen/Bremsen
-    const shift = (m * this.longAccel * CAR.cgHeight) / L;
-    const fzF = Math.max(0.15 * m * GRAVITY, (m * GRAVITY * b) / L - shift);
-    const fzR = Math.max(0.15 * m * GRAVITY, (m * GRAVITY * a) / L + shift);
-    const maxF = mu * fzF;
-    const maxR = mu * fzR;
-
-    // --- Längskräfte pro Achse (Antrieb + Bremse), begrenzt durch die Haftung
-    const brakeTotal = brake && Math.abs(u) > 0.3 ? -Math.sign(u) * CAR.brakeForce : 0;
-    let fxF = drive * CAR.frontDriveShare + brakeTotal * CAR.brakeFront;
-    let fxR = (input.handbrake ? 0 : drive * (1 - CAR.frontDriveShare)) + brakeTotal * (1 - CAR.brakeFront);
-    // Durchdrehen: wie weit die Antriebskraft über der Haftgrenze liegt (0..1)
-    const excess = Math.max(Math.abs(fxF) / (maxF * 0.98), Math.abs(fxR) / (maxR * 0.98));
-    if (throttle && drive !== 0) {
-      this.spinAmount = Math.max(this.spinAmount, Utils.clamp((excess - 1) / 1.5, 0, 1));
-    }
-    // Seitenführung hat Vorrang: Längskraft bekommt nur, was die Querkraft des
-    // letzten Teilschritts übrig lässt (mindestens 30 %, damit man aus dem
-    // Drift herausbeschleunigen kann)
-    const capF = Math.max(0.3 * maxF, Math.sqrt(Math.max(0, maxF * maxF - this.fyFPrev * this.fyFPrev))) * 0.98;
-    const capR = Math.max(CAR.minLongShareRear * maxR, Math.sqrt(Math.max(0, maxR * maxR - this.fyRPrev * this.fyRPrev))) * 0.98;
-    fxF = Utils.clamp(fxF, -capF, capF);
-    fxR = Utils.clamp(fxR, -capR, capR);
-
-    // --- Seitenkräfte (Reibkreis: was längs verbraucht wird, fehlt quer)
-    const latMaxF = Math.max(0.2 * maxF, Math.sqrt(Math.max(0, maxF * maxF - fxF * fxF)));
-    const latMaxR = Math.max(0.2 * maxR, Math.sqrt(Math.max(0, maxR * maxR - fxR * fxR)));
-
-    const wF = w + r * a;
-    const vLongF = u * cosD + wF * sinD;
-    const vLatF = -u * sinD + wF * cosD;
-    const alphaF = Math.atan2(vLatF, Math.max(Math.abs(vLongF), 2));
-    const fyF = Car.lateralForce(alphaF, latMaxF, CAR.tireBFront);
-
-    const wR = w - r * b;
-    let fyR;
-    const rearSlide = Math.hypot(u, wR);
-    if (input.handbrake && rearSlide > 0.5) {
-      // Blockierte Hinterräder: Gleitreibung entgegen der Rutschrichtung
-      const k = (CAR.handbrakeMu * maxR) / rearSlide;
-      fxR = -u * k;
-      fyR = -wR * k;
-    } else {
-      const alphaR = Math.atan2(wR, Math.max(Math.abs(u), 2));
-      fyR = Car.lateralForce(alphaR, latMaxR, CAR.tireBRear);
-    }
-    this.fyFPrev = fyF;
-    this.fyRPrev = fyR;
-
-    // --- Widerstände
-    const resist = -CAR.dragCoeff * u * speed - (Math.abs(u) > 0.3 ? Math.sign(u) * surface.roll * m * GRAVITY : 0);
-    const resistLat = -CAR.dragCoeff * w * speed;
+    // --- Widerstände (Luft und Rollwiderstand)
+    forceX += -s.dragCoeff * u * speed - (Math.abs(u) > 0.3 ? Math.sign(u) * surface.roll * m * GRAVITY : 0);
+    forceY += -s.dragCoeff * w * speed;
 
     // --- Hangabtriebskraft (Schwerkraftanteil entlang des Hangs)
     const gx = -m * GRAVITY * slope.x;
@@ -321,46 +445,54 @@ class Car {
     const slopeF = gx * fx + gy * fy;
     const slopeR = gx * rx + gy * ry;
 
-    // --- Summe der Kräfte im Fahrzeugsystem
-    const forceX = fxF * cosD - fyF * sinD + fxR + resist + slopeF;
-    const forceY = fxF * sinD + fyF * cosD + fyR + resistLat + slopeR;
-    const torque = a * (fxF * sinD + fyF * cosD) - b * fyR;
+    // Beschleunigung, die Fahrer und Federn spüren (ohne Hangabtrieb)
+    this.ax = forceX / m;
+    this.ay = forceY / m;
+    forceX += slopeF;
+    forceY += slopeR;
 
-    this.longAccel = forceX / m;
     vxm += ((forceX * fx + forceY * rx) / m) * h;
     vym += ((forceX * fy + forceY * ry) / m) * h;
-    r += (torque / CAR.inertia) * h;
+    let yawRate = r + (torque / s.inertia) * h;
+    this.updateBody(h);
 
     // Im Stand ohne Gas zur Ruhe kommen (kein Zittern oder Kriechen; Schwelle
     // liegt über der Grenze von 0,3 m/s, ab der der Rollwiderstand wirkt)
-    if (!throttle && Math.hypot(vxm, vym) < 0.4) {
+    if (!throttle && Math.hypot(vxm, vym) < PHYSICS.stopSpeed) {
       vxm = 0;
       vym = 0;
-      r *= 0.5;
+      yawRate *= 0.5;
+      for (let i = 0; i < 4; i++) this.wheelOmega[i] = 0;
     }
 
-    this.heading += r * h;
-    this.yawRate = r;
+    this.heading += yawRate * h;
+    this.yawRate = yawRate;
     this.vx = vxm * S;
     this.vy = vym * S;
     this.x += this.vx * h;
     this.y += this.vy * h;
   }
 
-  /** Nach einem Aufprall: Drehung dämpfen. */
+  /** Nach einem Aufprall: Drehung dämpfen, Räder an die neue Geschwindigkeit angleichen. */
   onCollision() {
     this.yawRate *= 0.5;
+    const u = (this.vx * Math.cos(this.heading) + this.vy * Math.sin(this.heading)) / WORLD_SCALE;
+    for (let i = 0; i < 4; i++) this.wheelOmega[i] = u / this.spec.tireRadius;
   }
 
-  /** Weltkoordinaten der Hinterräder (für Reifenspuren und Staub). */
-  rearWheels() {
+  /** Weltkoordinaten der Räder einer Achse (für Reifenspuren und Staub). */
+  axleWheels(front) {
     const fx = Math.cos(this.heading);
     const fy = Math.sin(this.heading);
-    const back = -CAR.length * 0.27;
-    const side = CAR.width * 0.46;
-    return [-1, 1].map((s) => ({
-      x: this.x + fx * back - fy * side * s,
-      y: this.y + fy * back + fx * side * s,
-    }));
+    return (front ? [WHEEL_FL, WHEEL_FR] : [WHEEL_RL, WHEEL_RR]).map((i) => {
+      const px = this.wheelPos[i][0] * WORLD_SCALE;
+      const py = Math.sign(this.wheelPos[i][1]) * this.spec.visualTrack / 2;
+      return { x: this.x + fx * px - fy * py, y: this.y + fy * px + fx * py };
+    });
+  }
+
+  /** Weltkoordinaten der Hinterräder. */
+  rearWheels() {
+    return this.axleWheels(false);
   }
 }

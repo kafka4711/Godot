@@ -1,6 +1,6 @@
 'use strict';
 
-/** Synthetischer Motorsound (Fünfzylinder) mit Turbopfeifen über die Web Audio API. */
+/** Synthetischer Motorsound mit Turbopfeifen über die Web Audio API; Zylinderzahl und Turbo kommen aus den Fahrzeugdaten. */
 class EngineSound {
   constructor() {
     this.ctx = null;
@@ -52,15 +52,20 @@ class EngineSound {
   }
 
   /**
-   * rpmRatio: Drehzahl / Höchstdrehzahl (0..1), throttle: 0/1,
-   * boost: Ladedruck (0..1), active: Ton überhaupt ausgeben.
+   * car: Zustand der Fahrphysik (Drehzahl, Gas, Ladedruck, Fahrzeugdaten) oder
+   * null; active: Ton überhaupt ausgeben.
    */
-  update(rpmRatio, throttle, active, boost = 0) {
+  update(car, active) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    // Zündfrequenz eines Fünfzylinders: Drehzahl/60 · 2,5 – eine Oktave tiefer klingt voller
-    const rpm = rpmRatio * CAR.maxRpm;
-    const freq = Math.max(20, (rpm / 60) * 2.5 * 0.5);
+    const spec = car ? car.spec : null;
+    const rpm = car ? car.rpm : 0;
+    const rpmRatio = spec ? rpm / spec.maxRpm : 0;
+    const throttle = car ? car.throttle : 0;
+    const boost = spec && spec.turbo ? car.boost : 0;
+    // Zündfrequenz eines Viertakters: Drehzahl/60 · Zylinder/2 – eine Oktave tiefer klingt voller
+    const cylinders = spec ? spec.cylinders : 4;
+    const freq = Math.max(20, (rpm / 60) * (cylinders / 2) * 0.5);
     this.osc1.frequency.setTargetAtTime(freq, t, 0.03);
     this.osc2.frequency.setTargetAtTime(freq * 0.5, t, 0.03);
     this.filter.frequency.setTargetAtTime(500 + rpmRatio * 1400 + throttle * 300, t, 0.05);

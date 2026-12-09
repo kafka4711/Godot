@@ -20,7 +20,7 @@ class Game {
   constructor() {
     this.input = new Input();
     this.track = new Track(TRACK_DEF);
-    this.car = new Car();
+    this.car = new Car(CARS[DEFAULT_CAR]);
     this.sound = new EngineSound();
     this.records = loadRecords();
 
@@ -45,7 +45,7 @@ class Game {
     this.colliders = this.track.trees.map((t) => ({ x: t.x, y: t.y, r: t.r * 0.8 }))
       .concat(this.world.gatePosts);
 
-    this.carModel = new CarModel();
+    this.carModel = new CarModel(this.car.spec);
     this.scene.add(this.carModel.root);
     this.dust = new Dust();
     this.scene.add(this.dust.points);
@@ -313,7 +313,7 @@ class Game {
     }
 
     if (this.state === 'paused' || this.state === 'menu') {
-      this.sound.update(0, 0, false);
+      this.sound.update(null, false);
       this.menuOrbit += dt * 0.25;
       return;
     }
@@ -350,7 +350,7 @@ class Game {
     }
 
     this.updateEffects(dt);
-    this.sound.update(this.car.rpm / CAR.maxRpm, this.car.throttle, true, this.car.boost);
+    this.sound.update(this.car, true);
     this.updateHud();
   }
 
@@ -400,7 +400,7 @@ class Game {
     for (const c of this.colliders) {
       const dx = car.x - c.x;
       const dy = car.y - c.y;
-      const minD = c.r + CAR.radius;
+      const minD = c.r + car.spec.radius;
       const d2 = dx * dx + dy * dy;
       if (d2 >= minD * minD) continue;
       const d = Math.sqrt(d2) || 0.001;
@@ -455,7 +455,7 @@ class Game {
     this.prevWheels = wheels;
 
     const dustAmount = (drifting ? 1 : 0) +
-      (car.speed / CAR.maxSpeed) * (this.surface === SURFACES.road ? 0.7 : 0.35);
+      (car.speed / car.spec.maxSpeed) * (this.surface === SURFACES.road ? 0.7 : 0.35);
     // Auf Asphalt staubt es nicht (dust = null), dort bleiben nur Reifenspuren
     if (this.surface.dust && Math.random() < dustAmount) {
       for (const w of wheels) this.dust.spawn(w.x, w.h, w.y, car.vx, car.vy, this.surface.dust);
@@ -473,9 +473,9 @@ class Game {
     this.ui.best.textContent = Utils.formatTime(best.length ? Math.min(...best) : null);
     this.ui.speed.textContent = this.car.kmh;
     this.ui.gear.textContent = this.car.gearLabel;
-    const rpmRatio = this.car.rpm / CAR.maxRpm;
+    const rpmRatio = this.car.rpm / this.car.spec.maxRpm;
     this.ui.rpm.style.width = `${Math.round(rpmRatio * 100)}%`;
-    this.ui.rpm.classList.toggle('shift', this.car.rpm > CAR.shiftUpRpm - 400);
+    this.ui.rpm.classList.toggle('shift', this.car.rpm > this.car.spec.shiftUpRpm - 400);
     this.ui.surface.textContent = this.surface.name;
   }
 
@@ -506,7 +506,7 @@ class Game {
       this.snapCamera = true;
     }
     // Sichtfeld wird mit der Geschwindigkeit etwas weiter
-    const fov = mode.fov + mode.fovBoost * Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
+    const fov = mode.fov + mode.fovBoost * Utils.clamp(car.speed / car.spec.maxSpeed, 0, 1);
     camera.fov = this.snapCamera ? fov : camera.fov + (fov - camera.fov) * (1 - Math.exp(-3 * dt));
     camera.updateProjectionMatrix();
 
@@ -518,7 +518,7 @@ class Game {
       const rough = this.surface === SURFACES.air ? 0
         : this.surface === SURFACES.asphalt ? 0.03 : this.surface === SURFACES.road ? 0.1
         : this.surface === SURFACES.verge ? 0.25 : 0.4;
-      const amp = rough * Utils.clamp(car.speed / CAR.maxSpeed, 0, 1);
+      const amp = rough * Utils.clamp(car.speed / car.spec.maxSpeed, 0, 1);
       const t = this.shakeTime;
       this.camPos.y += (amp + this.landingShake) * (Math.sin(t * 37) + 0.5 * Math.sin(t * 61));
       this.camPos.x += amp * 0.4 * Math.sin(t * 43);

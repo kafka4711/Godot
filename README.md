@@ -51,12 +51,19 @@ Die Fahrphysik orientiert sich an den Daten des S1 E2 aus der Gruppe B (1985):
 |---|---|
 | Gewicht | 1090 kg + Fahrer |
 | Motor | 2,1-l-Fünfzylinder-Turbo, ca. 350 kW (≈ 480 PS) bei 8000/min, ca. 480 Nm |
-| Antrieb | Allrad (45 % vorne / 55 % hinten), 6 Gänge, automatisch geschaltet |
+| Antrieb | Allrad (38 % vorne / 62 % hinten, Mittel- und Achsdifferentiale mit Sperre), 6 Gänge, automatisch geschaltet |
 | Radstand | 2224 mm |
-| 0–100 km/h | ca. 3,1 s auf Asphalt, im Spiel auf Schotter ca. 4 s |
+| 0–100 km/h | ca. 3,1 s auf Asphalt (Werksangabe), im Spiel ca. 3,5 s auf Asphalt und 4,2 s auf Schotter |
 | Höchstgeschwindigkeit | ca. 215 km/h (Rallye-Übersetzung) |
 
-Das Modell berechnet Reifenkräfte über Schräglaufwinkel, die Achslastverlagerung beim Bremsen und Beschleunigen, das Turboloch und den Reibkreis. Volle Beschleunigung kostet Seitenhaftung. Die Handbremse blockiert die Hinterräder für enge Kehren. Getriebeübersetzungen und Reifenwerte sind plausible Schätzungen.
+Das Modell rechnet mit vier einzelnen Rädern:
+
+- **Fahrwerk:** Federn, Stabilisatoren und Dämpfer lassen die Karosserie wanken und nicken. Daraus und aus den Wankzentren ergibt sich die Last auf jedem Rad. Das entlastete kurveninnere Rad hat weniger Haftung.
+- **Reifen:** Schräglaufwinkel und Längsschlupf teilen sich die Haftung (kombinierter Schlupf nach Pacejka). Stark belastete Reifen haften pro Kilogramm etwas schlechter.
+- **Räder und Antrieb:** Die Räder drehen sich wirklich: Sie drehen durch, wenn zu viel Moment ankommt, und blockieren mit der Handbremse. Kupplung, Automatikgetriebe, Turboloch und Sperrdifferentiale verteilen das Motormoment.
+- **Lenkung:** Wie bei einem locker gehaltenen Lenkrad drehen die Vorderräder durch den Nachlauf ein Stück in die Fahrtrichtung. Das fängt Drifts ab.
+
+Getriebeübersetzungen, Fahrwerks- und Reifenwerte sind plausible Schätzungen.
 
 ## Projektstruktur
 
@@ -67,7 +74,8 @@ lib/three.min.js    Three.js r149 (MIT-Lizenz)
 js/utils.js         Hilfsfunktionen
 js/input.js         Tastatureingabe
 js/track.js         Streckenverlauf, Untergründe, Baumpositionen, Minikarte
-js/car.js           Fahrzeugphysik
+js/cars.js          Fahrzeugdaten (Motor, Getriebe, Fahrwerk, Reifen)
+js/car.js           Fahrzeugphysik (vier Räder, Fahrwerk, Antriebsstrang)
 js/carModel.js      3D-Modell des Autos
 js/world.js         3D-Szenerie: Licht, Boden, Piste, Tore, Bäume, Berge
 js/effects.js       Staubpartikel und Reifenspuren

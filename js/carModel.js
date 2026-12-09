@@ -16,6 +16,8 @@ const CAR_BODY = {
   archFront: 8.0,         // Radius Radausschnitt vorne
   archRear: 7.8,          // Radius Radausschnitt hinten
   liveryY: [0, 26],       // Höhenbereich der Lackierungs-Textur
+  axleFront: 11.235,      // Lage der Vorderachse im Modell (Radausschnitte)
+  axleRear: -12.117,      // Lage der Hinterachse im Modell
   white: 0xf4f4f0,
   yellow: 0xf2c21b,
   grey: 0x6b7177,
@@ -28,18 +30,22 @@ const CAR_BODY = {
  * dem Cockpit durch die Karosserie hindurch nach draußen.
  */
 class CarModel {
-  constructor() {
+  constructor(spec) {
+    this.spec = spec;
     this.root = new THREE.Group();   // Position, Fahrtrichtung und Lage im Gelände
     this.root.rotation.order = 'YXZ';
     this.body = new THREE.Group();   // Karosserie (wankt und nickt)
     this.root.add(this.body);
 
     const B = CAR_BODY;
-    const W = CAR.width;
-    const R = CAR.wheelRadius;
-    // Radstand 2224 mm im Weltmaßstab, Schwerpunkt wie in CAR.cgToFront
-    const xF = CAR.cgToFront * WORLD_SCALE;
-    const xR = -(CAR.wheelbase - CAR.cgToFront) * WORLD_SCALE;
+    const W = spec.width;
+    const R = spec.wheelRadius;
+    // Radausschnitte im Modell; die Karosserie wird so verschoben, dass sie über
+    // den Rädern sitzt (der Ursprung von root ist der Schwerpunkt aus spec.cgToFront)
+    const xF = B.axleFront;
+    const xR = B.axleRear;
+    this.body.position.x = spec.cgToFront * WORLD_SCALE - B.axleFront;
+    const wheelX = [spec.cgToFront * WORLD_SCALE, -spec.cgToRear * WORLD_SCALE];
 
     // Klassische Gruppe-B-Lackierung: weiße Grundfarbe, gelbe und graue Bänder, graues Dach
     const livery = new THREE.MeshPhongMaterial({ map: CarModel.liveryTexture(), shininess: 80, specular: 0x444444 });
@@ -318,7 +324,8 @@ class CarModel {
 
     this.wheels = [];
     this.frontPivots = [];
-    for (const [x, z] of [[xF, -W / 2 + 1], [xF, W / 2 - 1], [xR, -W / 2 + 1], [xR, W / 2 - 1]]) {
+    // Reihenfolge wie in der Physik: vorne links, vorne rechts, hinten links, hinten rechts
+    for (const [x, z] of [[wheelX[0], -W / 2 + 1], [wheelX[0], W / 2 - 1], [wheelX[1], -W / 2 + 1], [wheelX[1], W / 2 - 1]]) {
       const pivot = new THREE.Group();
       pivot.position.set(x, R, z);
       const wheel = new THREE.Group();
@@ -346,8 +353,6 @@ class CarModel {
     // Innenraum erst nach dem Schattendurchlauf anlegen: er wirft keine Schatten
     this.buildInterior(yellow, black);
 
-    this.roll = 0;
-    this.pitch = 0;
     this.tmpQuat = new THREE.Quaternion();
   }
 
@@ -437,8 +442,6 @@ class CarModel {
 
   /** Wanken/Nicken sofort zurücksetzen (nach Reset oder Neustart). */
   resetPose() {
-    this.roll = 0;
-    this.pitch = 0;
     this.body.rotation.set(0, 0, 0);
   }
 
@@ -505,22 +508,16 @@ class CarModel {
     this.root.rotation.set(car.groundRoll || 0, -car.heading, car.groundPitch || 0);
 
     for (const p of this.frontPivots) p.rotation.y = -car.steerAngle;
-    // Räder drehen beim Durchdrehen sichtbar schneller
-    const spin = car.wheelspin ? Math.max(Math.abs(car.vF), 250) * Math.sign(car.vF || 1) : car.vF;
-    for (const w of this.wheels) w.rotation.z -= (spin / CAR.wheelRadius) * dt;
+    // Jedes Rad dreht mit seiner eigenen Drehzahl (Durchdrehen und Blockieren sichtbar)
+    for (let i = 0; i < 4; i++) this.wheels[i].rotation.z -= car.wheelOmega[i] * dt;
 
-    // Wanken in Kurven (Querbeschleunigung) und Nicken beim Beschleunigen/Bremsen,
-    // jeweils ca. 0,01 rad pro m/s²
-    const latAccel = (car.yawRate * car.vF) / WORLD_SCALE;
-    const targetRoll = Utils.clamp(-latAccel * 0.01, -0.09, 0.09);
-    const targetPitch = Utils.clamp((car.accelF / WORLD_SCALE) * 0.006, -0.05, 0.05);
-    const k = 1 - Math.exp(-8 * dt);
-    this.roll += (targetRoll - this.roll) * k;
-    this.pitch += (targetPitch - this.pitch) * k;
-    this.body.rotation.set(this.roll, 0, this.pitch);
+    // Wanken und Nicken kommen aus dem Fahrwerksmodell, leicht verstärkt, damit
+    // man die Bewegung auch aus der Verfolgerkamera sieht
+    const g = CarModel.BODY_MOTION_GAIN;
+    this.body.rotation.set(car.bodyRoll * g, 0, car.bodyPitch * g);
 
     if (this.interior.visible) {
-      this.steeringWheel.rotation.x = car.steerAngle * CAR.steeringRatio;
+      this.steeringWheel.rotation.x = car.steerAngle * this.spec.steeringRatio;
       // Zeiger laufen von links unten (−135°) im Uhrzeigersinn nach rechts unten
       // Drehzahlmesser bis 9000/min, Tacho bis 240 km/h
       this.gauges[0].rotation.x = -2.35 + Utils.clamp(car.rpm / 9000, 0, 1) * 4.7;
@@ -528,6 +525,9 @@ class CarModel {
     }
   }
 }
+
+// Verstärkung der Karosseriebewegung in der Darstellung (Physik bleibt unverändert)
+CarModel.BODY_MOTION_GAIN = 1.6;
 
 // Augenpunkt (Kopf des Fahrers) und Blickziel, lokal zur Karosserie
 CarModel.EYE = new THREE.Vector3(-3.5, 21.3, -4.5);

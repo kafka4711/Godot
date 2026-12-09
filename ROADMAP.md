@@ -97,6 +97,16 @@ _Umgesetzt in `js/posts.js`: Pfosten fliegen beim Anfahren weg, kippen, bleiben 
 - Die Lackierung Weiß, Gelb und Grau beibehalten wird.
 **Hinweise:** Weiterhin **keine Logos, Markennamen oder Sponsoren-Schriftzüge** (siehe AGENTS.md). Bevor das Spiel öffentlich wird, sollte der Maintainer klären, ob eine sehr originalgetreue Nachbildung eines echten Fahrzeugs rechtlich in Ordnung ist. Hersteller schützen teils auch die Form ihrer Autos. Am besten zusammen mit „Detaillierteres Automodell“ umsetzen.
 
+### [x] 🔴 Realistische Fahrwerksphysik
+_Umgesetzt: Vierradmodell mit Radlasten aus Federn, Stabilisatoren, Dämpfern und Wankzentren; Wanken und Nicken als echte Bewegung der Karosserie; drehende Räder mit kombiniertem Reifenschlupf (Durchdrehen, Blockieren); Kupplung, Mittel- und Achsdifferentiale mit Sperre; Nachlauf, der die Räder in Fahrtrichtung zieht. Fahrzeugdaten je Auto in `js/cars.js`. Mit Testfahrten ohne Browser geprüft, im Browser noch anzuspielen._
+> „Arbeite auch an einer realistischen Fahrwerkphysik der Autos.“
+
+**Warum:** Die Autos sollen sich wie echte Autos mit Federung, Gewichtsverlagerung und Reifen am Limit anfühlen. Das ist auch die Grundlage für Autos mit unterschiedlichen Fahreigenschaften.
+**Fertig, wenn:**
+- Jedes Rad eine eigene Radlast hat, die von Wanken, Nicken und Achsgeometrie abhängt.
+- Die Fahrwerksdaten (Federn, Stabis, Dämpfer, Schwerpunkt) pro Auto einstellbar sind.
+- Die Tuning-Ziele aus [AGENTS.md](AGENTS.md#fahrphysik-carjs) weiter erfüllt sind.
+
 ---
 
 ## 🗺️ Meilensteine

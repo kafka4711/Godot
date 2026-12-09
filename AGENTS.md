@@ -26,7 +26,8 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/input.js` | Tastatur, Abfrage pro Frame | `Input`, `NO_INPUT`, `GAME_KEYS` |
 | `js/track.js` | Streckenverlauf, Untergründe, Baumpositionen, Minikarte (2D) | `Track`, `TRACK_DEF`, `SURFACES` |
 | `js/terrain.js` | Höhenkarte: Hügel, Pistenprofil mit Kuppen, `heightAt`/`gradientAt` | `Terrain`, `TERRAIN` |
-| `js/car.js` | Fahrphysik (in der Ebene, plus Hangabtrieb) | `Car`, `CAR`, `WORLD_SCALE`, `GRAVITY`, `NO_SLOPE` |
+| `js/cars.js` | Fahrzeugdaten aller Autos (Motor, Getriebe, Fahrwerk, Reifen, Maße) | `CARS`, `DEFAULT_CAR`, `WORLD_SCALE`, `GRAVITY` |
+| `js/car.js` | Fahrphysik mit vier Rädern und Fahrwerk (in der Ebene, plus Hangabtrieb) | `Car`, `PHYSICS`, `NO_SLOPE` |
 | `js/carGeometry.js` | Geometrie-Helfer fürs Automodell (Profile, Extrusion mit Fase, Spiegeln, Lackierungs-Projektion) | `CarGeometry` |
 | `js/carModel.js` | 3D-Modell des Autos inkl. Cockpit-Innenraum (nur in der Cockpit-Ansicht sichtbar), übernimmt den Zustand aus `Car` | `CarModel` |
 | `js/world.js` | 3D-Szenerie: Himmel, Licht, Boden, Piste, Tore, Bäume, Berge | `World`, `makeTexture` |
@@ -47,10 +48,14 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 
 ### Fahrphysik (`car.js`)
 
-- Die Fahrzeugdaten orientieren sich am Gruppe-B-Rallyeauto S1 E2 (1985): 1090 kg, ca. 350 kW, ca. 480 Nm, Allrad, 6 Gänge, Radstand 2224 mm. Die Werte stehen kommentiert in `CAR`. Physikwerte sind dort in **SI-Einheiten** (m, kg, s, N) angegeben. Erst beim Schreiben von `x`, `y`, `vx` und `vy` wird in Welt-Einheiten umgerechnet.
-- Modell: Einspurmodell mit Gierbewegung, Reifenseitenkräften nach vereinfachter Pacejka-Formel, Reibkreis, dynamischer Achslastverteilung, Drehmomentkurve mit Turboloch, Automatikgetriebe und Handbremse (blockierte Hinterräder). Gerechnet wird in festen Teilschritten von 1/240 s.
+- Jedes Auto ist ein Eintrag in `CARS` (`js/cars.js`). Ein `Car` bekommt seine Daten im Konstruktor (`new Car(CARS.groupB)`) und hält sie in `car.spec`. Physikwerte sind in **SI-Einheiten** (m, kg, s, N, Nm) angegeben. Erst beim Schreiben von `x`, `y`, `vx` und `vy` wird in Welt-Einheiten umgerechnet. Code außerhalb von `car.js` liest Fahrzeugwerte nur über `car.spec`.
+- Modell: vier Räder mit eigener Radlast. Längs- und Querlastverlagerung laufen zum Teil über die Achsgeometrie (Wankzentren, `antiPitch`) und zum Teil über Wank- und Nickbewegung der Karosserie (Federraten, Stabilisatoren, Dämpfung). `car.bodyRoll`/`car.bodyPitch` steuern auch die Darstellung.
+- Reifen: kombinierter Schlupf (Längsschlupf und Schräglaufwinkel teilen sich die Haftung, Form nach Pacejka), Lastempfindlichkeit. Die Räder drehen sich (`car.wheelOmega`): Antrieb, Bremse und Reifenkraft bestimmen die Drehzahl, daraus entstehen Durchdrehen und Blockieren. Die Raddrehzahl wird implizit integriert, damit es auch bei kleinen Geschwindigkeiten stabil bleibt.
+- Antrieb: Drehmomentkurve, Turbo (optional), schleifende Kupplung beim Anfahren, Automatik, Momentenverteilung vorne/hinten (`frontDriveShare`: 1 = Frontantrieb) und Sperrdifferentiale (`centerLock`, `diffLockFront`, `diffLockRear`; 0 = offen).
+- Lenkung: Der Nachlauf dreht die Räder zum Teil in die Bewegungsrichtung der Vorderachse (`steerAlign`), wie bei locker gehaltenem Lenkrad. Ohne diesen Anteil ist das Auto mit der Tastatur am Limit kaum zu halten.
+- Gerechnet wird in festen Teilschritten von 1/240 s (`PHYSICS`).
 - Der Untergrund wirkt nur über `SURFACES[...].mu` (Haftreibung) und `.roll` (Rollwiderstand).
-- Tuning-Ziele, die nach jeder Physikänderung noch stimmen müssen: 0–100 km/h auf Schotter etwa 4 s (auf Asphalt wären es mit μ ≈ 1,0 etwa 3,1 s), Höchstgeschwindigkeit etwa 215 km/h, kein Aufschaukeln oder Zittern im Stand.
+- Tuning-Ziele, die nach jeder Physikänderung noch stimmen müssen (Gruppe B): 0–100 km/h auf Schotter etwa 4 s, Höchstgeschwindigkeit etwa 215 km/h, kein Aufschaukeln oder Zittern im Stand, ein Lenkimpuls bei 120–200 km/h klingt ohne Dreher ab. Weitere Autos haben ihre Zielwerte im Kommentar ihres Eintrags in `CARS`.
 - Keine echten Marken- oder Sponsorennamen und keine Logos im Spiel. Die Lackierung (Weiß mit Gelb und Grau) ist eigenständig gestaltet.
 
 ### Spielzustände (`game.js`)
@@ -88,7 +93,7 @@ Wer keinen Browser bedienen kann, prüft mindestens die Syntax (`node --check js
 ## Stil
 
 - 2 Leerzeichen Einrückung, Semikolons, einfache Anführungszeichen, `'use strict';` am Dateianfang.
-- Klassen für Systeme, Konstanten in `GROSSBUCHSTABEN` als Objekt am Dateianfang (wie `CAR`, `SURFACES`).
+- Klassen für Systeme, Konstanten in `GROSSBUCHSTABEN` als Objekt am Dateianfang (wie `CARS`, `SURFACES`).
 - Spielwerte (Grip, Geschwindigkeit, Rundenzahl …) gehören in diese Konstanten, nicht als Zahl mitten in den Code.
 - Pro Frame nichts unnötig neu erzeugen (keine neuen Geometrien, Materialien oder Texturen in `update`/`render`).
 - Für viele gleiche Objekte `THREE.InstancedMesh` verwenden und `frustumCulled = false` setzen, wenn die Instanzen über die ganze Welt verteilt sind.
