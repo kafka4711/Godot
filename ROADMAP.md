@@ -178,7 +178,7 @@ _Umgesetzt: „Kompakt 16V“ nach dem Vorbild des Corsa B GSi 16V (80 kW/109 PS
 <!-- Bekannte Fehler, die noch nicht behoben sind. Mit Issue-Link, falls vorhanden. -->
 
 - [ ] 🟢 In der engsten Haarnadelkurve (ca. Streckenpunkt 436–441) faltet sich das Bankett an der Innenseite über sich selbst. Das ist kaum sichtbar, aber die Geometrie ist dort nicht sauber.
-- [ ] 🟢 Kennzeichen des Kompakt 16V: Die Schrift „K XU 400“ steht nicht mittig auf dem Schild (`compactPlateTexture` in `js/bodyCompact.js`, Branch `feature/automodell`).
+- [x] 🟢 Kennzeichen des Kompakt 16V: Die Schrift „K XU 400“ steht nicht mittig auf dem Schild. _Behoben: Schrift und Plaketten werden jetzt gemessen und mittig gesetzt (`modelPlateTexture` in `js/modelBody.js`)._
 - [ ] 🟡 Die 3D-Version wurde bisher nur durch Code-Review geprüft, noch nicht im Browser angespielt. Bitte einmal komplett nach der Checkliste in [AGENTS.md](AGENTS.md#testen) testen.
 
 ---

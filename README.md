@@ -78,11 +78,19 @@ Quellen der Seriendaten: [auto-data.net](https://www.auto-data.net/en/opel-corsa
 
 ### Fahrzeugmodelle
 
-Der Kompaktwagen verwendet ein fertiges 3D-Modell (`models/Opel_Corsa_(Mk2)_(B)_3door_1998.obj`, Quelle: Sketchfab). **Link, Urheber und Lizenz müssen hier noch eingetragen werden.** Die OBJ-Datei selbst liegt nicht im Repository (52 MB, siehe `.gitignore`).
+Beide Autos verwenden fertige 3D-Modelle. Die Originaldateien liegen nicht im Repository (siehe `.gitignore`), sondern in `models/`.
 
-Für das Spiel wandelt `tools/convert_compact.py` das Modell in `js/modelCompactData.js` um: Logos und Original-Kennzeichen entfernt, Dreiecke von ca. 700 000 auf ca. 96 000 reduziert, Rad und Lenkrad als eigene Teile. Farben, Kennzeichen (K XU 400) und Startnummern erzeugt das Spiel selbst (`js/bodyCompact.js`). Neu erzeugen (Blender 4.x):
+| Auto | Vorlage | Urheber | Lizenz |
+|---|---|---|---|
+| Gruppe B | [„Audi Quattro Race Car“](https://sketchfab.com/3d-models/audi-quattro-race-car-2242b1502ab6476f8a7df89b2b09d715) (`models/audi_quattro_race_car.glb`) | [Nieve5677](https://sketchfab.com/iori308408) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Kompakt 16V | `models/Opel_Corsa_(Mk2)_(B)_3door_1998.obj` (Sketchfab) | **noch eintragen** | **noch ungeklärt** |
+
+Änderungen für das Spiel (Pflichtangabe nach CC BY): Dreiecke stark reduziert, Räder und Lenkrad als eigene Teile, alle Marken- und Sponsorenlogos aus Textur und Geometrie entfernt, Lackierung von Orange und Rot auf Gelb umgefärbt, Kennzeichen und Startnummern ersetzt.
+
+Die Blender-Skripte in `tools/` wandeln die Vorlagen in Datendateien um (`js/model<Name>Data.js`). Farben, Kennzeichen (Kompakt: K XU 400) und Startnummern setzen `js/bodyGroupB.js` und `js/bodyCompact.js`. Neu erzeugen (Blender 4.x):
 
 ```
+Blender -b --factory-startup -P tools/convert_groupb.py -- models/audi_quattro_race_car.glb js/modelGroupBData.js
 Blender -b --factory-startup -P tools/convert_compact.py -- "models/Opel_Corsa_(Mk2)_(B)_3door_1998.obj" js/modelCompactData.js
 ```
 
@@ -108,10 +116,12 @@ js/input.js         Tastatureingabe
 js/track.js         Streckenverlauf, Untergründe, Baumpositionen, Minikarte
 js/cars.js          Fahrzeugdaten (Motor, Getriebe, Fahrwerk, Reifen)
 js/car.js           Fahrzeugphysik (vier Räder, Fahrwerk, Antriebsstrang)
-js/carModel.js      3D-Modell eines Autos (Räder, Kamera, Cockpit), Karosserie aus js/body*.js
-js/bodyGroupB.js    Karosserie Gruppe B
-js/bodyCompact.js   Karosserie Kompaktwagen (Farben, Kennzeichen, Räder aus dem 3D-Modell)
-js/modelCompactData.js  3D-Modell Kompaktwagen (erzeugt von tools/convert_compact.py)
+js/carGeometry.js   Modelldaten entpacken
+js/carModel.js      3D-Modell eines Autos (Räder, Wanken/Nicken, Kameras), Karosserie aus js/body*.js
+js/modelBody.js     Karosserie aus einem fertigen 3D-Modell (Materialien, Räder, Kennzeichen, Startnummern)
+js/bodyGroupB.js    Gruppe B: Farben, Startnummer, Kamerapunkte
+js/bodyCompact.js   Kompaktwagen: Farben, Kennzeichen, Startnummer, Kamerapunkte
+js/model*Data.js    3D-Modelle als Daten (erzeugt von tools/convert_*.py)
 js/carSelect.js     Fahrzeugauswahl im Menü
 js/world.js         3D-Szenerie: Licht, Boden, Piste, Tore, Bäume, Berge
 js/effects.js       Staubpartikel und Reifenspuren

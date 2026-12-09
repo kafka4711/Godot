@@ -5,3 +5,6 @@ Thumbs.db
 node_modules/
 models/*.obj
 models/*.mtl
+models/*.glb
+models/*.png
+__pycache__/

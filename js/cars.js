@@ -29,13 +29,13 @@ const CARS = {
     description: 'Allrad · 2,1-l-Turbo · 480 PS · 6 Gänge',
     model: 'groupB',
 
-    // Darstellung / Kollision (Welt-Einheiten)
+    // Darstellung / Kollision (Welt-Einheiten): 4,18 m × 1,85 m (mit Verbreiterungen)
     length: 44,
-    width: 24,
-    radius: 16,
-    wheelRadius: 7,
-    visualTrack: 22,         // Spurweite des 3D-Modells (Reifenspuren)
-    cameraScale: 1,          // Abstand der Verfolgerkamera (relativ)
+    width: 19.5,
+    radius: 15,
+    wheelRadius: 3.36,       // = tireRadius
+    visualTrack: 16.1,       // Spurweite des 3D-Modells (Reifenspuren)
+    cameraScale: 0.9,        // Abstand der Verfolgerkamera (relativ)
 
     // Masse und Geometrie
     mass: 1170,              // kg: 1090 kg + Fahrer

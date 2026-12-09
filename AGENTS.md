@@ -28,11 +28,13 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/terrain.js` | Höhenkarte: Hügel, Pistenprofil mit Kuppen, `heightAt`/`gradientAt` | `Terrain`, `TERRAIN` |
 | `js/cars.js` | Fahrzeugdaten aller Autos (Motor, Getriebe, Fahrwerk, Reifen, Maße) | `CARS`, `DEFAULT_CAR`, `WORLD_SCALE`, `GRAVITY` |
 | `js/car.js` | Fahrphysik mit vier Rädern und Fahrwerk (in der Ebene, plus Hangabtrieb) | `Car`, `PHYSICS`, `NO_SLOPE` |
-| `js/carGeometry.js` | Geometrie-Helfer fürs Automodell (Profile, Extrusion mit Fase, Spiegeln, Lackierungs-Projektion, Entpacken von Modelldaten) | `CarGeometry` |
+| `js/carGeometry.js` | Modelldaten entpacken (`decodeMeshes`), Seitenprojektion für Aufkleber | `CarGeometry` |
 | `js/carModel.js` | 3D-Modell eines Autos: Räder, Wanken/Nicken, Cockpit- und Motorhaubenkamera; Karosserie aus `CAR_BODIES[spec.model]` | `CarModel`, `CAR_BODIES` |
-| `js/bodyGroupB.js` | Karosserie und Cockpit des Gruppe-B-Autos (Profile, Extrusion; Welt-Einheiten) | `GROUP_B_BODY` |
+| `js/modelBody.js` | Karosserie aus einem fertigen 3D-Modell: Materialien, Räder, Lenkrad, Kennzeichen, Startnummern | `buildModelBody` |
+| `js/modelGroupBData.js` | 3D-Modell des Gruppe-B-Autos mit bereinigter Lackierung (erzeugt von `tools/convert_groupb.py`, nicht von Hand bearbeiten) | `GROUP_B_MODEL_DATA` |
+| `js/bodyGroupB.js` | Gruppe-B-Auto: Farben, Startnummer, Kamerapunkte (Meter) | `GROUP_B_BODY` |
 | `js/modelCompactData.js` | 3D-Modell des Kompaktwagens als Daten (erzeugt von `tools/convert_compact.py`, nicht von Hand bearbeiten) | `COMPACT_MODEL_DATA` |
-| `js/bodyCompact.js` | Kompaktwagen aus dem 3D-Modell: Materialien, Kennzeichen, Startnummern, Räder, Lenkrad (Meter) | `COMPACT_BODY` |
+| `js/bodyCompact.js` | Kompaktwagen: Farben, Kennzeichen, Startnummer, Kamerapunkte (Meter) | `COMPACT_BODY` |
 | `js/world.js` | 3D-Szenerie: Himmel, Licht, Boden, Piste, Tore, Bäume, Berge | `World`, `makeTexture` |
 | `js/effects.js` | Staubpartikel (Shader) und Reifenspuren (InstancedMesh) | `Dust`, `SkidMarks` |
 | `js/posts.js` | Umfahrbare Leitpfosten (Treffer, Flugphase, Liegenbleiben) | `MarkerPosts`, `POST` |
@@ -65,7 +67,7 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 ### Ein Auto hinzufügen
 
 1. Eintrag in `CARS` (`js/cars.js`) mit allen Werten wie bei den vorhandenen Autos, Vorbild und Zielwerte als Kommentar.
-2. Karosserie als eigene Datei `js/body<Name>.js`, die sich in `CAR_BODIES` einträgt (`build(shell, spec)` liefert Kamerapunkte, Räder und den Innenraum). In `index.html` nach `carModel.js` laden. Fertige 3D-Modelle (Lizenz prüfen!) werden mit einem Blender-Skript in `tools/` in eine Datendatei `js/model<Name>Data.js` umgewandelt (siehe `tools/convert_compact.py`): Räder als eigenes Teil (`wheel.create`), Logos entfernen, Dreieckszahl reduzieren (Richtwert unter 100 000).
+2. Karosserie als eigene Datei `js/body<Name>.js`, die sich in `CAR_BODIES` einträgt (`build(shell, spec)` liefert Kamerapunkte, Räder und den Innenraum). In `index.html` nach `carModel.js` laden. Fertige 3D-Modelle (Lizenz prüfen!) werden mit einem Blender-Skript in `tools/` in eine Datendatei `js/model<Name>Data.js` umgewandelt (siehe `tools/convert_*.py`, gemeinsame Helfer in `tools/model_export.py`): ein Rad als eigenes Teil, Logos aus Geometrie und Textur entfernen, Dreieckszahl reduzieren (Richtwert unter 100 000). Die Karosserie-Datei ruft dann nur `buildModelBody` mit Farben und Kamerapunkten auf. Quelle, Urheber und Lizenz in die README.
 3. Fahrphysik prüfen: 0–100 km/h, Höchstgeschwindigkeit, Lenkimpuls bei hohem Tempo, Lastwechsel in der Kurve, Stillstand.
 4. Rekorde werden pro Auto gespeichert (`rallye.records` → `{ <id>: { bestLap, bestRace } }`).
 
