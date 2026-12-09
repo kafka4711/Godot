@@ -60,10 +60,37 @@ class CarModel {
   }
 
   /**
-   * Räder (Welt-Einheiten): Reifen als Drehkörper, Felge mit Speichen.
-   * w: { halfWidth, rimRatio (Felgen- zu Reifenradius), spokes, rimColor, z (Abstand zur Mitte) }
+   * Räder an Drehpunkten am root (die Räder wanken nicht mit der Karosserie).
+   * w: { z (Abstand zur Mitte), create(left) } — create liefert ein Rad mit
+   * Achse entlang z, Außenseite +z (rechts) bzw. −z (links). Ohne create
+   * entstehen Räder aus Grundkörpern (siehe proceduralWheel).
    */
   buildWheels(spec, w) {
+    const create = w.create || this.proceduralWheel(spec, w);
+    const R = spec.wheelRadius;
+    // Reihenfolge wie in der Physik: vorne links, vorne rechts, hinten links, hinten rechts
+    const xF = spec.cgToFront * WORLD_SCALE;
+    const xR = -spec.cgToRear * WORLD_SCALE;
+    this.wheels = [];
+    this.frontPivots = [];
+    for (const [x, z] of [[xF, -w.z], [xF, w.z], [xR, -w.z], [xR, w.z]]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, R, z);
+      const wheel = new THREE.Group();
+      wheel.add(create(z < 0));
+      pivot.add(wheel);
+      this.root.add(pivot);
+      this.wheels.push(wheel);
+      if (x > 0) this.frontPivots.push(pivot);
+    }
+  }
+
+  /**
+   * Rad aus Grundkörpern (Welt-Einheiten): Reifen als Drehkörper, Felge mit Speichen.
+   * w: { halfWidth, rimRatio (Felgen- zu Reifenradius), spokes, rimColor }
+   * Gibt create(left) für buildWheels zurück.
+   */
+  proceduralWheel(spec, w) {
     const G = CarGeometry;
     const R = spec.wheelRadius;
     const k = w.halfWidth / 2.55;   // Breite relativ zur Vorlage
@@ -106,15 +133,7 @@ class CarModel {
     const rimMat = new THREE.MeshPhongMaterial({ color: w.rimColor, shininess: 90, specular: 0x555555 });
     const discMat = new THREE.MeshLambertMaterial({ color: 0x2e2e2e });
 
-    // Drehpunkte am root (die Räder wanken nicht mit der Karosserie).
-    // Reihenfolge wie in der Physik: vorne links, vorne rechts, hinten links, hinten rechts
-    const xF = spec.cgToFront * WORLD_SCALE;
-    const xR = -spec.cgToRear * WORLD_SCALE;
-    this.wheels = [];
-    this.frontPivots = [];
-    for (const [x, z] of [[xF, -w.z], [xF, w.z], [xR, -w.z], [xR, w.z]]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, R, z);
+    return (left) => {
       const wheel = new THREE.Group();
       wheel.add(new THREE.Mesh(tireGeo, tireMat));
       wheel.add(new THREE.Mesh(discGeo, discMat));
@@ -122,13 +141,10 @@ class CarModel {
       const face = new THREE.Group();
       face.add(new THREE.Mesh(rimGeo, rimMat));
       face.add(new THREE.Mesh(hubGeo, rimMat));
-      if (z < 0) face.rotation.y = Math.PI;
+      if (left) face.rotation.y = Math.PI;
       wheel.add(face);
-      pivot.add(wheel);
-      this.root.add(pivot);
-      this.wheels.push(wheel);
-      if (x > 0) this.frontPivots.push(pivot);
-    }
+      return wheel;
+    };
   }
 
   /**
@@ -247,8 +263,9 @@ class CarModel {
     const g = CarModel.BODY_MOTION_GAIN;
     this.body.rotation.set(car.bodyRoll * g, 0, car.bodyPitch * g);
 
+    // Das Lenkrad kann auch von außen sichtbar sein (Modell mit Innenraum)
+    if (this.steeringWheel) this.steeringWheel.rotation.x = car.steerAngle * this.spec.steeringRatio;
     if (this.interior.visible) {
-      if (this.steeringWheel) this.steeringWheel.rotation.x = car.steerAngle * this.spec.steeringRatio;
       // Zeiger laufen von links unten (−135°) im Uhrzeigersinn nach rechts unten
       // Drehzahlmesser bis zum nächsten vollen Tausender über dem Begrenzer, Tacho bis 240 km/h
       const rpmScale = Math.ceil(this.spec.maxRpm / 1000) * 1000;

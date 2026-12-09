@@ -76,6 +76,16 @@ Typisch Fronttriebler: Mit Gas schiebt er über die Vorderräder, beim Gaswegneh
 
 Quellen der Seriendaten: [auto-data.net](https://www.auto-data.net/en/opel-corsa-b-1.6i-16v-gsi-109hp-2120), [ultimatespecs.com](https://www.ultimatespecs.com/car-specs/Opel/3339/Opel-Corsa-B-16-GSi-16v.html). Getriebe: Übersetzungen des F13 laut [gearboxlist.com](https://gearboxlist.com/opel/f13/) (Werte eines 1,4-l-Corsa, für den GSi nicht bestätigt).
 
+### Fahrzeugmodelle
+
+Der Kompaktwagen verwendet ein fertiges 3D-Modell (`models/Opel_Corsa_(Mk2)_(B)_3door_1998.obj`, Quelle: Sketchfab). **Link, Urheber und Lizenz müssen hier noch eingetragen werden.** Die OBJ-Datei selbst liegt nicht im Repository (52 MB, siehe `.gitignore`).
+
+Für das Spiel wandelt `tools/convert_compact.py` das Modell in `js/modelCompactData.js` um: Logos und Original-Kennzeichen entfernt, Dreiecke von ca. 700 000 auf ca. 96 000 reduziert, Rad und Lenkrad als eigene Teile. Farben, Kennzeichen (K XU 400) und Startnummern erzeugt das Spiel selbst (`js/bodyCompact.js`). Neu erzeugen (Blender 4.x):
+
+```
+Blender -b --factory-startup -P tools/convert_compact.py -- "models/Opel_Corsa_(Mk2)_(B)_3door_1998.obj" js/modelCompactData.js
+```
+
 ### Physikmodell
 
 Das Modell rechnet mit vier einzelnen Rädern:
@@ -100,12 +110,14 @@ js/cars.js          Fahrzeugdaten (Motor, Getriebe, Fahrwerk, Reifen)
 js/car.js           Fahrzeugphysik (vier Räder, Fahrwerk, Antriebsstrang)
 js/carModel.js      3D-Modell eines Autos (Räder, Kamera, Cockpit), Karosserie aus js/body*.js
 js/bodyGroupB.js    Karosserie Gruppe B
-js/bodyCompact.js   Karosserie Kompaktwagen
+js/bodyCompact.js   Karosserie Kompaktwagen (Farben, Kennzeichen, Räder aus dem 3D-Modell)
+js/modelCompactData.js  3D-Modell Kompaktwagen (erzeugt von tools/convert_compact.py)
 js/carSelect.js     Fahrzeugauswahl im Menü
 js/world.js         3D-Szenerie: Licht, Boden, Piste, Tore, Bäume, Berge
 js/effects.js       Staubpartikel und Reifenspuren
 js/audio.js         Motorsound
 js/game.js          Spielablauf, Kamera, HUD
+tools/              Umwandlung von 3D-Modellen (Blender-Skripte, nicht Teil des Spiels)
 ```
 
 Three.js wird bewusst als klassische Skriptdatei (`lib/three.min.js`) eingebunden statt als ES-Modul. So funktioniert das Spiel auch direkt per Doppelklick aus dem Dateisystem.

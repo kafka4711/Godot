@@ -135,7 +135,7 @@ const CARS = {
     width: 17,
     radius: 13,
     wheelRadius: 3.13,
-    visualTrack: 14.6,
+    visualTrack: 14.5,
     cameraScale: 0.8,
 
     // Masse und Geometrie

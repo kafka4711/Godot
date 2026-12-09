@@ -118,6 +118,27 @@ _Umgesetzt: „Kompakt 16V“ nach dem Vorbild des Corsa B GSi 16V (80 kW/109 PS
 - Das Modell das Vorbild klar erkennen lässt, ohne Logos und Markennamen.
 **Hinweise:** Wie beim Gruppe-B-Auto gilt: Vor einer Veröffentlichung klären, ob die originalgetreue Form eines echten Autos rechtlich in Ordnung ist. Im Spiel heißt das Auto deshalb neutral „Kompakt 16V“.
 
+### [ ] 🟡 Vollständiges Startmenü mit „Fahren“ und „Garage“
+> „Ein vollständiges Startmenü mit der Auswahl Fahren und Garage. In der Garage ist mit den Pfeiltasten die Autoauswahl steuerbar.“
+
+**Warum:** Bisher wird das Auto direkt im Startbildschirm gewechselt. Ein richtiges Menü ist übersichtlicher und lässt Platz für weitere Punkte.
+**Fertig, wenn:**
+- Das Startmenü die Punkte „Fahren“ und „Garage“ hat, auswählbar mit den Pfeiltasten und Enter.
+- „Fahren“ das Rennen mit dem gewählten Auto startet.
+- In der Garage das Auto mit ← → gewechselt wird (Name, Daten, Rekord, 3D-Ansicht des Autos) und man mit Esc bzw. Enter zurück ins Startmenü kommt.
+- Die Wahl wie bisher gespeichert bleibt.
+**Hinweise:** Die Fahrzeugauswahl steckt bisher in `js/carSelect.js` und wird im Zustand `menu` von `js/game.js` bedient. Neue Menülogik am besten in eine eigene Datei (z. B. `js/menu.js`) auslagern.
+
+### [ ] 🔴 Bremsen des Gruppe-B-Autos stärker
+> „Die Bremsen des Quattros fühlen sich nicht stark genug an. Gleiche das mit Daten ab, die dir erreichbar sind.“
+
+**Warum:** Das Auto verzögert schwächer, als man es von einem Rallyeauto erwartet.
+**Fertig, wenn:**
+- Die Bremswerte (`brakeTorque`, `brakeFront` in `js/cars.js`) mit erreichbaren Daten des Vorbilds (Bremsscheiben, Sättel) bzw. vergleichbarer Rallyeautos abgeglichen und die Quellen in der README vermerkt sind.
+- Die Bremse auf Asphalt und Schotter die Räder blockieren kann, sodass die Haftung der Reifen die Verzögerung begrenzt und nicht die Bremse.
+- Die Bremsverteilung so ist, dass beim Vollbremsen nicht zuerst die Hinterräder blockieren.
+**Hinweise:** Erste Rechnung: Mit 3400 Nm und 60 % vorne schafft die Vorderachse nur ca. 6,6 kN Bremskraft, obwohl sie beim Bremsen auf Asphalt ca. 9 kN übertragen könnte. Die Hinterachse blockiert dagegen früh. Ergebnis: nur ca. 0,8 g auf Asphalt. Das Bremsmoment sollte also deutlich steigen. Danach auch den Kompakt 16V prüfen.
+
 ---
 
 ## 🗺️ Meilensteine
@@ -157,6 +178,7 @@ _Umgesetzt: „Kompakt 16V“ nach dem Vorbild des Corsa B GSi 16V (80 kW/109 PS
 <!-- Bekannte Fehler, die noch nicht behoben sind. Mit Issue-Link, falls vorhanden. -->
 
 - [ ] 🟢 In der engsten Haarnadelkurve (ca. Streckenpunkt 436–441) faltet sich das Bankett an der Innenseite über sich selbst. Das ist kaum sichtbar, aber die Geometrie ist dort nicht sauber.
+- [ ] 🟢 Kennzeichen des Kompakt 16V: Die Schrift „K XU 400“ steht nicht mittig auf dem Schild (`compactPlateTexture` in `js/bodyCompact.js`, Branch `feature/automodell`).
 - [ ] 🟡 Die 3D-Version wurde bisher nur durch Code-Review geprüft, noch nicht im Browser angespielt. Bitte einmal komplett nach der Checkliste in [AGENTS.md](AGENTS.md#testen) testen.
 
 ---

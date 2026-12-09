@@ -270,68 +270,43 @@ const CarGeometry = {
   },
 
   /**
-   * Loft: Fläche aus Querschnitten entlang x. rows: x-Werte (Stationen),
-   * cols(x): Querschnittsparameter t an dieser Station (gleich viele je Station,
-   * aufsteigend), section(x, t) → [y, z]. Aufsteigendes t muss auf der rechten
-   * Seite (z > 0) nach oben laufen, dann zeigen die Flächen nach außen.
-   * offset > 0 verschiebt die Fläche entlang ihrer Normalen nach außen
-   * (für Scheiben, Leuchten und Aufkleber, die auf der Karosserie liegen).
-   * UV: u läuft über die Stationen, v über den Querschnitt (jeweils 0 … 1).
+   * Entpackt Modelldaten aus tools/convert_*.py: Base64-Block mit quantisierten
+   * Positionen (Int16, auf min … max skaliert), Normalen (Int8) und Indizes.
+   * Gibt je Teil { part, material, geometry } zurück.
    */
-  loft(rows, cols, section, offset = 0) {
-    const xs = rows.slice().sort((a, b) => a - b);
-    const n = xs.length;
-    let m = 0;
-    const pos = [];
-    const uv = [];
-    for (let i = 0; i < n; i++) {
-      const ts = cols(xs[i]);
-      m = ts.length;
-      for (let j = 0; j < m; j++) {
-        const [y, z] = section(xs[i], ts[j]);
-        pos.push(xs[i], y, z);
-        uv.push(i / (n - 1), j / (m - 1));
+  decodeMeshes(data) {
+    const bin = atob(data.blob);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const buf = bytes.buffer;
+    return data.meshes.map((m) => {
+      const q = new Int16Array(buf, m.position, m.vertices * 3);
+      const pos = new Float32Array(m.vertices * 3);
+      for (let i = 0; i < q.length; i++) {
+        const k = i % 3;
+        pos[i] = m.min[k] + ((q[i] + 32768) / 65535) * (m.max[k] - m.min[k]);
       }
-    }
-    const idx = [];
-    for (let i = 0; i < n - 1; i++) {
-      for (let j = 0; j < m - 1; j++) {
-        const a = i * m + j;
-        const b = a + m;
-        idx.push(a, b, a + 1, b, b + 1, a + 1);
+      const nq = new Int8Array(buf, m.normal, m.vertices * 4);
+      const nrm = new Float32Array(m.vertices * 3);
+      for (let i = 0; i < m.vertices; i++) {
+        const x = nq[4 * i];
+        const y = nq[4 * i + 1];
+        const z = nq[4 * i + 2];
+        const len = Math.hypot(x, y, z) || 1;
+        nrm[3 * i] = x / len;
+        nrm[3 * i + 1] = y / len;
+        nrm[3 * i + 2] = z / len;
       }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const nrm = geo.attributes.normal;
-    // Zusammengezogene Stationen (Spitze vorne/hinten) haben keine Normale: nach außen zeigen lassen
-    for (let i = 0; i < nrm.count; i++) {
-      if (!Number.isFinite(nrm.getX(i)) || Math.hypot(nrm.getX(i), nrm.getY(i), nrm.getZ(i)) < 0.5) {
-        nrm.setXYZ(i, Math.sign(pos[3 * i]) || 1, 0, 0);
-      }
-    }
-    if (offset) {
-      const p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        p.setXYZ(i, p.getX(i) + nrm.getX(i) * offset, p.getY(i) + nrm.getY(i) * offset,
-          p.getZ(i) + nrm.getZ(i) * offset);
-      }
-    }
-    return geo;
-  },
-
-  /** n Werte von a bis b; ease > 0 verdichtet sie an beiden Enden (Kosinus-Verteilung). */
-  range(a, b, n, ease = 0) {
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      const s = ease ? (1 - Math.cos(Math.PI * t)) / 2 : t;
-      out.push(a + (b - a) * (ease * s + (1 - ease) * t));
-    }
-    return out;
+      const index = m.index32
+        ? new Uint32Array(buf.slice(m.index, m.index + m.indices * 4))
+        : new Uint16Array(buf.slice(m.index, m.index + m.indices * 2));
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
+      geo.computeBoundingSphere();
+      return { part: m.part, material: m.material, geometry: geo };
+    });
   },
 
   /** Seitenprojektion als Texturkoordinaten: u nach x, v nach y (für Lackierungen). */
