@@ -43,6 +43,7 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 
 ## Features
 
+- Prozeduraler Mischwald aus Fichten und Birken mit verzweigten Stämmen, Rindentexturen und einzeln gezeichneten Nadeln und Blättern. Baumformen und Texturen entstehen in `js/forest.js` aus festen Zufallswerten.
 - 3D-Grafik mit Echtzeit-Schatten, Nebel und Bergpanorama
 - Hügeliges Gelände mit Kuppen, über die das Auto springt
 - Leitpfosten, die beim Anfahren umfliegen

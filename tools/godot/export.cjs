@@ -9,7 +9,7 @@ const output = process.argv[2];
 if (!output) throw new Error('Zielordner für Zwischendaten fehlt.');
 fs.mkdirSync(output, { recursive: true });
 const context = vm.createContext({ console, atob, document: { createElement: () => createCanvas(1, 1) } });
-for (const name of ['lib/three.min', ...['utils','cars','track','terrain','posts','scenery','world',
+for (const name of ['lib/three.min', ...['utils','cars','track','terrain','posts','scenery','forest','world',
   'carGeometry','modelBody','carModel','modelGroupBData','modelCompactData','bodyGroupB','bodyCompact'
 ].map(n => 'js/' + n)]) {
   vm.runInContext(fs.readFileSync(path.join(root, name + '.js'), 'utf8'), context);

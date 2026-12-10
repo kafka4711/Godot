@@ -10,7 +10,9 @@ func _initialize():
 		quit(1)
 		return
 	var source = OS.get_cmdline_user_args()[0]
-	for id in ["track", "groupB", "compact"]:
+	var ids = OS.get_cmdline_user_args().slice(1)
+	if ids.is_empty(): ids = PackedStringArray(["track", "groupB", "compact"])
+	for id in ids:
 		var data = JSON.parse_string(FileAccess.get_file_as_string(source.path_join(id + ".json")))
 		var textures = []
 		for encoded in data.textures:
@@ -18,6 +20,7 @@ func _initialize():
 			var image = Image.new()
 			var error = image.load_jpg_from_buffer(bytes) if bytes[0] == 255 else image.load_png_from_buffer(bytes)
 			assert(error == OK)
+			if image.detect_alpha() != Image.ALPHA_NONE: image.fix_alpha_edges()
 			image.generate_mipmaps()
 			textures.append(ImageTexture.create_from_image(image))
 		materials.clear()
