@@ -1,12 +1,12 @@
 # 🏁 Rallye 3D – Schotterpiste
 
-Dieser Fork enthält Rallye 3D als natives Godot-Spiel (GDScript) und die ursprüngliche Browserfassung mit [Three.js](https://threejs.org/).
+Der Branch `feature/godot-port` enthält Rallye 3D als natives Godot-Spiel (GDScript) und die ursprüngliche Browserfassung mit [Three.js](https://threejs.org/).
 
 Fahre drei Runden über eine Schotterpiste durch den Wald, drifte mit der Handbremse durch die Kurven und jage deine Bestzeit.
 
 ## Mit Godot spielen
 
-1. Den Fork herunterladen oder mit `git clone https://github.com/kafka4711/Godot.git` klonen.
+1. Den Godot-Branch mit `git clone --branch feature/godot-port https://github.com/kafka4711/Rally-Game.git` klonen. In einem vorhandenen Klon von `turboturke/rallye-spiel` mit `git fetch origin` und `git switch feature/godot-port` zum Godot-Branch wechseln.
 2. In Godot **4.7.2** im Projektmanager **Importieren** wählen und `godot/project.godot` öffnen.
 3. **F5** startet das Hauptmenü. Unter **Garage** das Auto wählen und mit **Fahren** das Rennen beginnen.
 
