@@ -119,7 +119,7 @@ _Umgesetzt: „Kompakt 16V“ nach dem Vorbild des Corsa B GSi 16V (80 kW/109 PS
 **Hinweise:** Wie beim Gruppe-B-Auto gilt: Vor einer Veröffentlichung klären, ob die originalgetreue Form eines echten Autos rechtlich in Ordnung ist. Im Spiel heißt das Auto deshalb neutral „Kompakt 16V“.
 
 ### [x] 🟡 Vollständiges Startmenü mit „Fahren“ und „Garage“
-_Umgesetzt: Hauptmenü mit „Fahren“ und „Garage“ (↑ ↓, Enter oder Maus). Garage mit Name, Daten, Rekord und 3D-Ansicht des Autos; ← → wechselt, Maus ziehen dreht um das Auto, Esc/Enter zurück. Pausemenü mit „Weiterfahren“, „Neustart“ und „Hauptmenü“, Ergebnis mit „Neues Rennen“ und „Hauptmenü“. Logik in `js/menu.js`. Im Browser noch komplett anzuspielen._
+_Umgesetzt: Hauptmenü mit „Fahren“ und „Garage“ (↑ ↓, Enter oder Maus). Garage mit Name, Daten, Rekord und 3D-Ansicht des Autos; ← → wechselt, Maus ziehen dreht um das Auto, Esc/Enter zurück. Pausemenü mit „Weiterfahren“, „Neustart“, „Einstellungen“ und „Hauptmenü“, Ergebnis mit „Neues Rennen“ und „Hauptmenü“. Zusätzlich „Einstellungen“ im Hauptmenü (siehe Lenkhilfe). Logik in `js/menu.js`. Im Browser noch komplett anzuspielen._
 > „Ein vollständiges Startmenü mit der Auswahl Fahren und Garage. In der Garage ist mit den Pfeiltasten die Autoauswahl steuerbar.“
 
 **Warum:** Bisher wird das Auto direkt im Startbildschirm gewechselt. Ein richtiges Menü ist übersichtlicher und lässt Platz für weitere Punkte.
@@ -129,6 +129,16 @@ _Umgesetzt: Hauptmenü mit „Fahren“ und „Garage“ (↑ ↓, Enter oder Ma
 - In der Garage das Auto mit ← → gewechselt wird (Name, Daten, Rekord, 3D-Ansicht des Autos) und man mit Esc bzw. Enter zurück ins Startmenü kommt.
 - Die Wahl wie bisher gespeichert bleibt.
 **Hinweise:** Die Fahrzeugauswahl steckt bisher in `js/carSelect.js` und wird im Zustand `menu` von `js/game.js` bedient. Neue Menülogik am besten in eine eigene Datei (z. B. `js/menu.js`) auslagern.
+
+### [x] 🟡 Lenkhilfe abschaltbar (automatisches Gegenlenken)
+_Umgesetzt: „Einstellungen“ im Haupt- und Pausemenü mit dem Schalter „Lenkhilfe“, gespeichert im Browser (`js/settings.js`). An (Standard): unverändert, die Räder folgen per Nachlauf der Fahrtrichtung und lenken beim Driften von selbst gegen. Aus: nur der Fahrer lenkt; beim Gegenlenken reicht der Einschlag bis zum Driftwinkel plus `counterSteerMargin`. Mit Fahrsimulation geprüft, im Browser noch anzuspielen._
+> „Die Autos lenken gegen beim Driften. Zumindest der Audi. Korrigiere das, indem du in den Einstellungen eine Lenkhilfe einbaust. Wenn diese ausgeschaltet wird, kann man von alleine gegenlenken und korrigieren. Wenn sie an ist, bleibt alles so.“
+
+**Warum:** Wer selbst driften und abfangen will, soll das automatische Gegenlenken abschalten können.
+**Fertig, wenn:**
+- Es eine Einstellung „Lenkhilfe“ gibt, die gespeichert bleibt.
+- Mit Lenkhilfe alles wie bisher fährt.
+- Ohne Lenkhilfe das Auto nicht von selbst gegenlenkt und sich Drifts per Tastatur abfangen lassen.
 
 ### [ ] 🔴 Bremsen des Gruppe-B-Autos stärker
 > „Die Bremsen des Quattros fühlen sich nicht stark genug an. Gleiche das mit Daten ab, die dir erreichbar sind.“
@@ -158,7 +168,7 @@ _Umgesetzt: Hauptmenü mit „Fahren“ und „Garage“ (↑ ↓, Enter oder Ma
 - [ ] 🔴 Steuerung mit Gamepad
 - [ ] 🟡 Steuerung per Touch auf Handy und Tablet
 - [ ] 🟡 Beifahrer-Ansagen der nächsten Kurve („Links 3, über Kuppe“)
-- [ ] 🟢 Einstellungsmenü (Rundenzahl, Lautstärke, Grafikqualität)
+- [~] 🟢 Einstellungsmenü (Rundenzahl, Lautstärke, Grafikqualität) – _begonnen: „Einstellungen“ im Haupt- und Pausemenü mit der Lenkhilfe (`js/settings.js`); Rundenzahl, Lautstärke und Grafikqualität fehlen noch_
 
 ### v0.3 – Mehr Inhalte
 - [ ] 🟡 Weitere Strecken und ein Menü zur Streckenwahl
@@ -180,7 +190,7 @@ _Umgesetzt: Hauptmenü mit „Fahren“ und „Garage“ (↑ ↓, Enter oder Ma
 
 - [ ] 🟢 In der engsten Haarnadelkurve (ca. Streckenpunkt 436–441) faltet sich das Bankett an der Innenseite über sich selbst. Das ist kaum sichtbar, aber die Geometrie ist dort nicht sauber.
 - [x] 🟢 Kennzeichen des Kompakt 16V: Die Schrift „K XU 400“ steht nicht mittig auf dem Schild. _Behoben: Schrift und Plaketten werden jetzt gemessen und mittig gesetzt (`modelPlateTexture` in `js/modelBody.js`)._
-- [ ] 🟡 Die 3D-Version wurde bisher nur durch Code-Review geprüft, noch nicht im Browser angespielt. Bitte einmal komplett nach der Checkliste in [AGENTS.md](AGENTS.md#testen) testen.
+- [ ] 🟡 Das Spiel wurde bisher nur per Code-Review und mit Testskripten in einem Browser ohne Bildschirm (headless Chrome) geprüft, aber noch nie von Hand gespielt. Bitte einmal komplett nach der Checkliste in [AGENTS.md](AGENTS.md#testen) testen, inklusive Bildrate.
 
 ---
 
