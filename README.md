@@ -53,7 +53,8 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 - Zwei Autos zur Wahl (in der Garage mit ← →, das Auto lässt sich mit der Maus von allen Seiten ansehen): ein Gruppe-B-Allradler nach dem Vorbild des S1 E2 und ein kompakter Fronttriebler nach dem Vorbild des Corsa B GSi mit Rallyefahrwerk
 - Realistische Fahrphysik mit vier Rädern, Federung und Reifenschlupf (siehe unten)
 - Lackierung in Weiß, Gelb und Grau
-- Vier Untergründe: Asphalt, Schotter, Bankett und Wiese mit unterschiedlicher Haftung
+- Vier Untergründe mit unterschiedlicher Haftung. Auf Schotter liegen lose Steine zwischen den verdichteten Radspuren. Asphalt zeigt feine Körnung und abgeriebene Markierungen, am Bankett geht der Splitt in Gras über.
+- Die prozeduralen Pistentexturen entstehen in `js/surfaceMaterials.js`. Aus demselben Höhenfeld werden die Tangentenraum-Normalen für das Bump-Mapping abgeleitet. Godot nutzt zusätzlich die Höhe für Parallax-Mapping auf Schotter, Bankett und Asphalt. Eine Rauheitskarte bestimmt, wie die einzelnen Stellen Licht reflektieren.
 - Reifenspuren und Staubwolken
 - Start-/Zielbogen, Checkpoint-Tore, Leitpfosten und Wald
 - Vier Kameraperspektiven, darunter eine Cockpit-Ansicht (First Person) mit Armaturenbrett, mitdrehendem Lenkrad, Drehzahlmesser, Tacho und Überrollkäfig

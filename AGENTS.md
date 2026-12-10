@@ -35,6 +35,8 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/bodyGroupB.js` | Gruppe-B-Auto: Farben, Startnummer, Kamerapunkte (Meter) | `GROUP_B_BODY` |
 | `js/modelCompactData.js` | 3D-Modell des Kompaktwagens als Daten (erzeugt von `tools/convert_compact.py`, nicht von Hand bearbeiten) | `COMPACT_MODEL_DATA` |
 | `js/bodyCompact.js` | Kompaktwagen: Farben, Kennzeichen, Startnummer, Kamerapunkte (Meter) | `COMPACT_BODY` |
+| `js/forest.js` | Baumformen, Rinde und Zweigtexturen für den instanzierten Mischwald | `Forest`, `TreeMesh`, `FOREST` |
+| `js/surfaceMaterials.js` | Kachelbare Texturen für die vier Untergründe, Höhenfeld, Normalen und Rauheit | `SurfaceTile`, `SURFACE_TILES`, `tileNoise` |
 | `js/world.js` | 3D-Szenerie: Himmel, Licht, Boden, Piste, Tore, Bäume, Berge | `World`, `makeTexture` |
 | `js/effects.js` | Staubpartikel (Shader) und Reifenspuren (InstancedMesh) | `Dust`, `SkidMarks` |
 | `js/posts.js` | Umfahrbare Leitpfosten (Treffer, Flugphase, Liegenbleiben) | `MarkerPosts`, `POST` |

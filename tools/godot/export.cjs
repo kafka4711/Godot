@@ -9,7 +9,7 @@ const output = process.argv[2];
 if (!output) throw new Error('Zielordner für Zwischendaten fehlt.');
 fs.mkdirSync(output, { recursive: true });
 const context = vm.createContext({ console, atob, document: { createElement: () => createCanvas(1, 1) } });
-for (const name of ['lib/three.min', ...['utils','cars','track','terrain','posts','scenery','forest','world',
+for (const name of ['lib/three.min', ...['utils','cars','track','terrain','posts','scenery','surfaceMaterials','forest','world',
   'carGeometry','modelBody','carModel','modelGroupBData','modelCompactData','bodyGroupB','bodyCompact'
 ].map(n => 'js/' + n)]) {
   vm.runInContext(fs.readFileSync(path.join(root, name + '.js'), 'utf8'), context);
@@ -44,6 +44,8 @@ function exportScene(file, source) {
       matIds.set(m, materials.length);
       materials.push({ color: m.color.getHexString(), alpha: m.opacity, double: m.side === THREE.DoubleSide,
         cut: m.alphaTest, repeat: m.map?.wrapS === THREE.RepeatWrapping, rough: m.shininess ? Math.sqrt(2 / (m.shininess + 2)) : 1,
+        normal: m.normalMap ? texture(m.normalMap) : -1,
+        surface: m.roughnessMap ? texture(m.roughnessMap) : -1, heightScale: m.userData.heightScale || 0,
         tex: m.map ? texture(m.map) : -1 });
     }
     return matIds.get(m);
@@ -58,7 +60,7 @@ function exportScene(file, source) {
       const index = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: a.position.count }, (_, i) => i);
       const groups = mats.length === 1 ? [{ start: 0, count: index.length, materialIndex: 0 }] : g.groups;
       meshes.push({ pos: encode(a.position.array), normal: encode(a.normal.array),
-        uv: a.uv ? encode(a.uv.array) : '', index: encode(index), colors: Boolean(o.instanceColor),
+        tint: a.color ? encode(a.color.array) : '', uv: a.uv ? encode(a.uv.array) : '', index: encode(index), colors: Boolean(o.instanceColor),
         groups: groups.map(s => [s.start, s.count, mats[s.materialIndex]]) });
     }
     return geoIds.get(key);

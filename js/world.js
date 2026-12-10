@@ -31,7 +31,6 @@ class World {
     this.track = track;
     this.terrain = terrain;
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    this.rand = Utils.seededRandom(4242);
     this.gatePosts = [];   // Kollisionskreise der Torpfosten
 
     this.addSkyAndLights();
@@ -94,13 +93,8 @@ class World {
   addGround() {
     const { track } = this;
     const size = Math.max(track.width, track.height) + 9000;
-    const tex = makeTexture(256, (ctx, s) => {
-      ctx.fillStyle = '#4c7a36';
-      ctx.fillRect(0, 0, s, s);
-      speckle(ctx, s, this.rand, 2600, ['rgba(30,60,20,0.35)', 'rgba(120,160,80,0.3)', 'rgba(70,110,45,0.4)'], 2, 6);
-    }, this.aniso);
-    const mat = new THREE.MeshLambertMaterial({ map: tex });
-    const TILE = 220;   // Texturkachel in Welt-Einheiten, für alle Bodenflächen gleich
+    const mat = new SurfaceTile('grass').material(this.aniso);
+    const TILE = 96;   // rund neun Meter Wiesenboden pro Kachel
 
     /** Ebene von (ax, az) bis (bx, bz) mit Unterteilung; UV aus Weltkoordinaten. */
     const groundPatch = (ax, az, bx, bz, segX, segZ, heightFn) => {
@@ -115,6 +109,7 @@ class World {
         uv.setXY(i, x / TILE, z / TILE);
       }
       geo.computeVertexNormals();
+      SurfaceTile.tint(geo);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;
       this.scene.add(mesh);
@@ -169,6 +164,7 @@ class World {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
+    if (material.vertexColors) SurfaceTile.tint(geo);
     geo.computeVertexNormals();   // Dreiecke zeigen nach oben (+Y), auch am Hang
     const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
@@ -178,50 +174,10 @@ class World {
 
   addRoad() {
     const { track } = this;
-    const rand = this.rand;
-
-    const gravel = makeTexture(256, (ctx, s) => {
-      ctx.fillStyle = '#b99c6b';
-      ctx.fillRect(0, 0, s, s);
-      // Spurrillen
-      for (const u of [0.3, 0.7]) {
-        const g = ctx.createLinearGradient((u - 0.08) * s, 0, (u + 0.08) * s, 0);
-        g.addColorStop(0, 'rgba(110,85,50,0)');
-        g.addColorStop(0.5, 'rgba(110,85,50,0.45)');
-        g.addColorStop(1, 'rgba(110,85,50,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect((u - 0.08) * s, 0, 0.16 * s, s);
-      }
-      speckle(ctx, s, rand, 5000, ['rgba(90,70,40,0.45)', 'rgba(235,215,175,0.45)', 'rgba(140,115,80,0.5)'], 1, 3);
-    }, this.aniso);
-
-    const verge = makeTexture(128, (ctx, s) => {
-      ctx.fillStyle = '#8c7a4e';
-      ctx.fillRect(0, 0, s, s);
-      speckle(ctx, s, rand, 1400, ['rgba(70,100,40,0.5)', 'rgba(60,45,25,0.4)', 'rgba(170,150,110,0.4)'], 1, 4);
-    }, this.aniso);
-
-    const asphalt = makeTexture(256, (ctx, s) => {
-      ctx.fillStyle = '#47494c';
-      ctx.fillRect(0, 0, s, s);
-      speckle(ctx, s, rand, 6000, ['rgba(20,20,22,0.5)', 'rgba(120,122,126,0.35)', 'rgba(70,72,76,0.5)'], 1, 2);
-      // Fahrspuren etwas dunkler und glatter gefahren
-      for (const u of [0.3, 0.7]) {
-        ctx.fillStyle = 'rgba(25,25,28,0.18)';
-        ctx.fillRect((u - 0.07) * s, 0, 0.14 * s, s);
-      }
-      // weiße Randlinien und gestrichelte Mittellinie
-      ctx.fillStyle = '#e8e8e2';
-      ctx.fillRect(0.03 * s, 0, 0.025 * s, s);
-      ctx.fillRect(0.945 * s, 0, 0.025 * s, s);
-      ctx.fillRect(0.4925 * s, 0, 0.015 * s, s * 0.5);
-    }, this.aniso);
-
     const half = track.roadWidth / 2;
-    this.ribbon(half + track.vergeWidth, 0.3,
-      new THREE.MeshLambertMaterial({ map: verge, side: THREE.DoubleSide }), 90);
-    const gravelMat = new THREE.MeshLambertMaterial({ map: gravel, side: THREE.DoubleSide });
-    const asphaltMat = new THREE.MeshLambertMaterial({ map: asphalt, side: THREE.DoubleSide });
+    this.ribbon(half + track.vergeWidth, 0.3, new SurfaceTile('verge').material(this.aniso), 110);
+    const gravelMat = new SurfaceTile('gravel').material(this.aniso);
+    const asphaltMat = new SurfaceTile('asphalt').material(this.aniso);
     for (const sec of track.sections) {
       this.ribbon(half, sec.asphalt ? 0.62 : 0.6, sec.asphalt ? asphaltMat : gravelMat,
         sec.asphalt ? 140 : 160, sec.from, sec.to);
@@ -342,7 +298,7 @@ class World {
     const baseR = Math.hypot(track.width, track.height) / 2 + 1400;
     const mat = new THREE.MeshLambertMaterial({ color: 0x6d8a6a, flatShading: true });
     const snow = new THREE.MeshLambertMaterial({ color: 0xf2f5f7, flatShading: true });
-    const rand = this.rand;
+    const rand = Utils.seededRandom(2915548786);   // Ausgangszustand des ursprünglichen Bergpanoramas
     const count = 46;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + rand() * 0.1;
