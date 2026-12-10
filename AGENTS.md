@@ -2,9 +2,11 @@
 
 Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies diese Datei vollständig, bevor du Code änderst.
 
+> **Hauptfassung ist Godot** (`godot/`, siehe Abschnitt „Godot-Fassung“ am Ende). Neue Spielfunktionen werden nur noch dort gebaut. Die Browserfassung (`index.html`, `js/`) bleibt als Datenquelle für den Konverter und als Referenz der Fahrphysik im Repository; ihr letzter eigenständiger Stand ist als Branch `archiv/browserfassung` und Tag `browserfassung-final` gesichert. Die Regeln unten zu JavaScript und Three.js gelten nur für `js/`.
+
 ## Projekt in Kürze
 
-- 3D-Rallyespiel im Browser: drei Runden auf einer Schotterpiste, Driftphysik, Checkpoints, Rekorde.
+- 3D-Rallyespiel: drei Runden auf einer Schotterpiste, Driftphysik, Checkpoints, Rekorde, Geisterauto der Bestrunde.
 - Reines JavaScript + [Three.js r149](https://threejs.org/) (WebGL). **Kein Build-Schritt, keine npm-Abhängigkeiten.**
 - Start: `index.html` im Browser öffnen (Doppelklick). Online über GitHub Pages.
 - Ziele und Prioritäten stehen in [ROADMAP.md](ROADMAP.md). Die Roadmap gehört dem Maintainer.
@@ -124,8 +126,9 @@ Wer keinen Browser bedienen kann, prüft mindestens die Syntax (`node --check js
 - Keine Telemetrie, kein Tracking, keine Netzwerkaufrufe.
 - Keine persönlichen Daten in Commits, Code oder Issues.
 
-## Godot-Fassung in diesem Fork
+## Godot-Fassung
 
 - Einstiegspunkt ist `godot/project.godot` (Godot 4.7.2, GDScript, Compatibility-Renderer). Mit `godot --path godot` starten. Die obigen JavaScript- und Three.js-Regeln gelten für die Browserfassung.
+- Fahrzeugdaten stehen in `js/cars.js` und, vom Konverter kopiert, unter `cars` in `godot/assets/course.json`. Wer einen Wert ändert, ändert beide gleich (oder erzeugt `course.json` neu) und trägt die neuen Referenzwerte aus `js/car.js` in `tools/godot/check_physics.gd` ein.
 - Für Änderungen am Fahrverhalten die Fahrzeugdaten, Einheiten und Schrittweite mit der Referenz in `js/car.js` und `js/cars.js` abgleichen. `tools/godot/check_physics.gd` prüft beide Fahrzeuge, `tools/godot/check_race.gd` fährt ein vollständiges Rennen über Tastatureingaben.
 - Die Szenen unter `godot/assets/` und die gemeinsame Datendatei `course.json` stammen aus dem in der README beschriebenen Konverter. Modell- und Streckenänderungen an der Quelle oder im Konverter vornehmen und die Ressourcen neu erzeugen.

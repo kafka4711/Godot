@@ -3,6 +3,7 @@ extends Node3D
 const Car = preload("res://scripts/car.gd")
 const Course = preload("res://scripts/course.gd")
 const Scenery = preload("res://scripts/scenery.gd")
+const Ghost = preload("res://scripts/ghost.gd")
 const MODELS = {"groupB":preload("res://assets/groupB.scn"), "compact":preload("res://assets/compact.scn")}
 const TOTAL_LAPS = 3
 const COUNTDOWN = 3.0
@@ -17,6 +18,7 @@ var save_path = "user://rallye.cfg"
 var course = Course.new()
 var car
 var scenery
+var ghost = Ghost.new()
 var model: Node3D
 var body: Node3D
 var wheels = []
@@ -54,6 +56,9 @@ func _ready():
 	save_data.load(save_path)
 	var id = save_data.get_value("garage","car","groupB")
 	scenery = Scenery.new(course,$Track)
+	add_child(ghost)
+	ghost.setup(course,save_path)
+	ghost.set_enabled(save_data.get_value("settings","ghost",true))
 	select_car(id if MODELS.has(id) else "groupB")
 	ui.setup(course)
 	ui.action.connect(menu_action)
@@ -65,6 +70,7 @@ func select_car(id):
 		model.queue_free()
 	car = Car.new(course.data.cars[id])
 	car.steer_assist = save_data.get_value("settings","assist",true)
+	ghost.set_car(car.spec,MODELS[id])
 	model = MODELS[id].instantiate()
 	add_child(model)
 	body = model.find_child("Body")
@@ -90,6 +96,7 @@ func place_car(index):
 func reset_race():
 	place_car(3)
 	scenery.reset()
+	ghost.start_lap()
 	$Effects.clear()
 	laps.clear()
 	last_checkpoint = 0
@@ -126,10 +133,11 @@ func pause_menu(selected = 0):
 	state = "paused"
 	ui.menu("PAUSE","P oder Esc zum Weiterfahren",PAUSE,"",selected)
 
-func settings():
+func settings(selected = 0):
 	state = "settings"
-	ui.menu("EINSTELLUNGEN","Lenkhilfe",[["toggle","Lenkhilfe   ·   "+("An" if car.steer_assist else "Aus")],["back","Zurück"]],
-		"Mit Lenkhilfe lenkt das Auto im Drift selbst gegen.\n← → oder Enter zum Umschalten.")
+	ui.menu("EINSTELLUNGEN","",[["toggle","Lenkhilfe   ·   "+("An" if car.steer_assist else "Aus")],
+		["ghost","Geisterauto   ·   "+("An" if ghost.enabled else "Aus")],["back","Zurück"]],
+		"Lenkhilfe: Das Auto lenkt im Drift selbst gegen.\nGeisterauto: Ein durchsichtiges Auto fährt deine\nBestrunde mit diesem Auto nach.\n← → oder Enter zum Umschalten.",selected)
 
 func menu_action(id):
 	match id:
@@ -157,6 +165,11 @@ func menu_action(id):
 			save_data.set_value("settings","assist",car.steer_assist)
 			persist()
 			settings()
+		"ghost":
+			ghost.set_enabled(not ghost.enabled)
+			save_data.set_value("settings","ghost",ghost.enabled)
+			persist()
+			settings(1)
 		"resume":
 			state = paused_from
 			ui.panel.hide()
@@ -192,7 +205,7 @@ func _input(event):
 			paused_from = state
 			pause_menu()
 	elif state == "settings" and key == KEY_ESCAPE: menu_action("back")
-	elif state == "settings" and ui.selected == 0 and key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]: menu_action("toggle")
+	elif state == "settings" and ui.selected < 2 and key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]: ui.confirm()
 	elif state in ["menu","paused","finished","settings"]:
 		if key in [KEY_UP,KEY_W]: ui.select(ui.selected-1)
 		elif key in [KEY_DOWN,KEY_S]: ui.select(ui.selected+1)
@@ -238,6 +251,7 @@ func _physics_process(dt):
 	$Effects.update(dt,car,course,surface,inputs.handbrake)
 	pose(dt)
 	if racing:
+		ghost.record(elapsed-lap_start,car)
 		var after = course.nearest(car.x,car.y)
 		progress(after)
 		var forward = Vector2.from_angle(course.direction(int(after.x)))
@@ -257,6 +271,7 @@ func progress(near):
 		message("Checkpoint %d/%d" % [next_checkpoint,gates.size()],1)
 		return
 	laps.append(elapsed-lap_start)
+	ghost.finish_lap(laps.back(),car)
 	lap_start = elapsed
 	next_checkpoint = 0
 	if laps.size() == TOTAL_LAPS:
@@ -295,6 +310,7 @@ func pose(dt):
 func _process(dt):
 	$Sound.synthesize(car,state in ["countdown","racing","finished"],dt)
 	if state == "paused" or (state == "settings" and settings_parent == "paused"): return
+	ghost.show_at(elapsed-lap_start,state in ["countdown","racing"],car,dt)
 	var k = car.spec.cameraScale
 	var center = model.position
 	if state in ["menu","garage","settings"]:

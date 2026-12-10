@@ -147,6 +147,7 @@ func race_hud(game):
 	rpm.modulate = Color.TOMATO if car.rpm > car.spec.shiftUpRpm-400 else Color.WHITE
 	surface.text = game.surface.name
 	map.car = car
+	map.ghost = game.ghost
 	map.checkpoint = game.next_checkpoint
 	map.queue_redraw()
 

@@ -1,20 +1,20 @@
 # 🏁 Rallye 3D – Schotterpiste
 
-Der Branch `feature/godot-port` enthält Rallye 3D als natives Godot-Spiel (GDScript) und die ursprüngliche Browserfassung mit [Three.js](https://threejs.org/).
+Rallye 3D ist ein natives Godot-Spiel (GDScript). **Weiterentwickelt wird nur noch die Godot-Fassung.** Die ursprüngliche Browserfassung mit [Three.js](https://threejs.org/) liegt weiter im Repository: Aus ihr erzeugt der Konverter Strecke, Modelle und Fahrzeugdaten der Godot-Fassung, und ihre Fahrphysik ist die Referenz für den Physiktest. Der letzte Stand der reinen Browserfassung ist als Branch `archiv/browserfassung` und Tag `browserfassung-final` gesichert.
 
 Fahre drei Runden über eine Schotterpiste durch den Wald, drifte mit der Handbremse durch die Kurven und jage deine Bestzeit.
 
 ## Mit Godot spielen
 
-1. Den Godot-Branch mit `git clone --branch feature/godot-port https://github.com/kafka4711/Rally-Game.git` klonen. In einem vorhandenen Klon von `turboturke/rallye-spiel` mit `git fetch origin` und `git switch feature/godot-port` zum Godot-Branch wechseln.
+1. Das Repository klonen (`git clone https://github.com/turboturke/rallye-spiel.git`), Branch `main`.
 2. In Godot **4.7.2** im Projektmanager **Importieren** wählen und `godot/project.godot` öffnen.
 3. **F5** startet das Hauptmenü. Unter **Garage** das Auto wählen und mit **Fahren** das Rennen beginnen.
 
-Mit Godot im Suchpfad genügt im Repository auch `godot --path godot`. Alle Szenen, Texturen und Fahrzeugdaten sind enthalten. Das Spiel läuft offline. Godot speichert Rekorde pro Fahrzeug, Fahrzeugwahl und Lenkhilfe in `user://rallye.cfg`. Die Browserfassung verwendet weiterhin ihren eigenen lokalen Speicher.
+Mit Godot im Suchpfad genügt im Repository auch `godot --path godot`. Alle Szenen, Texturen und Fahrzeugdaten sind enthalten. Das Spiel läuft offline. Godot speichert Rekorde pro Fahrzeug, Fahrzeugwahl und Einstellungen (Lenkhilfe, Geisterauto) in `user://rallye.cfg`, den Geist der Bestrunde je Fahrzeug in `user://rallye_ghost_<id>.dat`. Die Browserfassung verwendet weiterhin ihren eigenen lokalen Speicher.
 
 Für einen Godot-Webexport im Editor die zur Engine-Version passenden Exportvorlagen installieren und unter **Projekt → Exportieren → Web** exportieren. Den erzeugten Ordner über einen Webserver bereitstellen. Für den direkten Start per Doppelklick steht die Browserfassung zur Verfügung.
 
-## Browserfassung spielen
+## Browserfassung spielen (nicht mehr weiterentwickelt)
 
 **Lokal:** `index.html` im Browser öffnen (Doppelklick genügt – kein Server und keine Installation nötig).
 
@@ -160,7 +160,7 @@ Three.js wird bewusst als klassische Skriptdatei (`lib/three.min.js`) eingebunde
 
 ## An der Godot-Fassung mitarbeiten
 
-Die Hauptszene ist `godot/main.tscn`. Die Skripte in `godot/scripts/` trennen Vierradphysik (`car.gd`), Streckenabfragen und Höhenmodell (`course.gd`), Rennablauf (`game.gd`), Darstellung und Audio. Die Physik behält den Maßstab von 10,5 Streckeneinheiten pro Meter und rechnet bei 60 Physiktakten pro Sekunde mit vier Teilschritten pro Takt.
+Die Hauptszene ist `godot/main.tscn`. Die Skripte in `godot/scripts/` trennen Vierradphysik (`car.gd`), Streckenabfragen und Höhenmodell (`course.gd`), Rennablauf (`game.gd`), Geisterauto (`ghost_lap.gd` für Aufzeichnung, `ghost.gd` für Speicher und Darstellung), Darstellung und Audio. Die Physik behält den Maßstab von 10,5 Streckeneinheiten pro Meter und rechnet bei 60 Physiktakten pro Sekunde mit vier Teilschritten pro Takt.
 
 Die gepackten Godot-Szenen unter `godot/assets/` übernehmen Geometrien, Materialien, Lackierungen, Kennzeichen, Startnummern und Platzierung aus der Browserfassung. Gleiche Objekte verwenden Godots `MultiMesh`. Die Fahrzeugmodelle wurden zusätzlich in das Godot-Szenenformat umgewandelt. Urheber, Lizenzen und frühere Bearbeitungen stehen oben unter **Fahrzeugmodelle**. Die Ziele und Prioritäten stehen weiterhin in [ROADMAP.md](ROADMAP.md).
 

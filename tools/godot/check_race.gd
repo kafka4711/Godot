@@ -116,6 +116,13 @@ func run():
 	tap(KEY_RIGHT)
 	tap(KEY_ESCAPE)
 	check(game.state == "paused" and not game.car.steer_assist,"Lenkhilfe im Pausemenü")
+	tap(KEY_ENTER)   # „Einstellungen“ ist nach der Rückkehr noch markiert
+	tap(KEY_DOWN)
+	tap(KEY_RIGHT)
+	var ghost_off = not game.ghost.enabled and not game.save_data.get_value("settings","ghost",true)
+	tap(KEY_ENTER)
+	tap(KEY_ESCAPE)
+	check(ghost_off and game.ghost.enabled and game.state == "paused","Geisterauto im Pausemenü aus- und eingeschaltet")
 	tap(KEY_ESCAPE)
 	for i in 181: game._physics_process(DT)
 	check(game.state == "racing","Countdown abgeschlossen")
@@ -135,6 +142,10 @@ func run():
 	var prev_gate = 0
 	var gates = 0
 	var had_asphalt = false
+	var lap1 = {}
+	var ghost_checks = 0
+	var ghost_error = 0.0
+	var ghost_after_lap1 = false
 	for i in 24000:
 		var c = game.car
 		var course = game.course
@@ -157,13 +168,30 @@ func run():
 		if game.next_checkpoint > prev_gate: gates += 1
 		prev_gate = game.next_checkpoint
 		had_asphalt = had_asphalt or game.surface.name == "Asphalt"
+		# Geisterauto: in Runde 1 die eigene Spur merken, in Runde 2 mit dem Geist vergleichen
+		var lap_frame = roundi((game.elapsed-game.lap_start)/DT)
+		if game.laps.is_empty() and game.state == "racing": lap1[lap_frame] = Vector2(c.x,c.y)
+		if game.laps.size() == 1 and i % 20 == 0 and lap1.has(lap_frame):
+			game._process(DT)
+			if game.ghost.model.visible:
+				ghost_checks += 1
+				ghost_error = maxf(ghost_error,lap1[lap_frame].distance_to(Vector2(game.ghost.state.x,game.ghost.state.y)))
 		if game.laps.size() > record_laps:
 			record_laps = game.laps.size()
+			if record_laps == 1:
+				ghost_after_lap1 = game.ghost.best != null and is_equal_approx(game.ghost.best.time,game.laps[0]) \
+					and FileAccess.file_exists(game.ghost.file_path("compact"))
 			print("Runde ",record_laps," · ",game.elapsed)
 
 	for key in keys: press(key,false)
 	check(game.state == "finished" and gates == 9 and game.laps.size() == 3,"Vollständiges Rennen mit neun Checkpoints")
 	check(had_asphalt,"Belagswechsel")
+	check(ghost_after_lap1,"Geist nach der ersten Runde gespeichert")
+	print("Geist · Vergleiche ",ghost_checks," · größte Abweichung ",ghost_error)
+	check(ghost_checks > 50 and ghost_error < 8.0,"Geist fährt die Spur der Bestrunde nach")
+	check(is_equal_approx(game.ghost.best.time,game.laps.min()),"Geist ist die schnellste Runde")
+	game._process(DT)
+	check(not game.ghost.model.visible,"Geist im Ziel ausgeblendet")
 	var result = game.elapsed
 	game.queue_free()
 	await create_timer(0.5).timeout
@@ -171,9 +199,20 @@ func run():
 	await create_timer(0.15).timeout
 	check(game.car.spec.id == "compact" and not game.car.steer_assist,"Fahrzeug und Einstellung nach Neustart")
 	check(is_equal_approx(game.record("best_race"),result) and game.record("best_lap") > 0,"Rekorde nach Neustart")
+	check(game.ghost.best != null and is_equal_approx(game.ghost.best.time,game.record("best_lap")),"Geist nach Neustart geladen")
+	game.start_race()
+	for i in 181: game._physics_process(DT)
+	game._process(DT)
+	var ghost_seen = game.ghost.model.visible
+	game.ghost.set_enabled(false)
+	game._process(DT)
+	check(ghost_seen and not game.ghost.model.visible,"Geist im Rennen sichtbar, abschaltbar")
+	game.ghost.set_enabled(true)
 	game.select_car("groupB")
 	check(game.record("best_race") == 0,"Rekorde je Auto getrennt")
+	check(game.ghost.best == null,"Geist je Auto getrennt")
 	game.queue_free()
 	await create_timer(0.5).timeout
 	DirAccess.remove_absolute(save_file)
+	for id in ["groupB","compact"]: DirAccess.remove_absolute(save_file.get_basename()+"_ghost_"+id+".dat")
 	quit(1 if failed else 0)

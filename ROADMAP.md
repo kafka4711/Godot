@@ -149,7 +149,7 @@ _Umgesetzt: „Einstellungen“ im Haupt- und Pausemenü mit dem Schalter „Len
 - Die Bremse auf Asphalt und Schotter die Räder blockieren kann, sodass die Haftung der Reifen die Verzögerung begrenzt und nicht die Bremse.
 - Die Bremsverteilung so ist, dass beim Vollbremsen nicht zuerst die Hinterräder blockieren.
 **Hinweise:** Erste Rechnung: Mit 3400 Nm und 60 % vorne schafft die Vorderachse nur ca. 6,6 kN Bremskraft, obwohl sie beim Bremsen auf Asphalt ca. 9 kN übertragen könnte. Die Hinterachse blockiert dagegen früh. Ergebnis: nur ca. 0,8 g auf Asphalt. Das Bremsmoment sollte also deutlich steigen. Danach auch den Kompakt 16V prüfen.
-**Ergebnis:** Gruppe B 5500 Nm mit 74 % vorne, Kompakt 16V 4000 Nm mit 80 % vorne. Die Vorderräder blockieren auf Asphalt und Schotter zuerst, die Verzögerung begrenzt jetzt die Haftung (ca. 0,89 g auf Asphalt, 0,74 g auf Schotter). Beim Vollbremsen in der Kurve schwimmt das Heck nur noch bis ca. 17° statt sich zu drehen (vorher bis 98°). Zum Vorbild gab es keine belastbaren Bremsdaten, die Werte sind aus der Achslast abgeleitet (siehe README). Nur mit einem automatischen Physiktest geprüft, nicht von Hand gefahren.
+**Ergebnis:** Gruppe B 5500 Nm mit 74 % vorne, Kompakt 16V 4000 Nm mit 80 % vorne. Die Vorderräder blockieren auf Asphalt und Schotter zuerst, die Verzögerung begrenzt jetzt die Haftung (ca. 0,89 g auf Asphalt, 0,74 g auf Schotter). Beim Vollbremsen in der Kurve schwimmt das Heck nur noch bis ca. 17° statt sich zu drehen (vorher bis 98°). Zum Vorbild gab es keine belastbaren Bremsdaten, die Werte sind aus der Achslast abgeleitet (siehe README). In Godot übernommen (`godot/assets/course.json`, Referenzwerte in `tools/godot/check_physics.gd`). Nur mit automatischen Physiktests geprüft, nicht von Hand gefahren.
 
 ---
 
@@ -165,7 +165,7 @@ _Umgesetzt: „Einstellungen“ im Haupt- und Pausemenü mit dem Schalter „Len
 - [x] 🔴 Cockpit-Ansicht (First Person), umschaltbar mit C
 - [x] 🔴 Realistische Fahrphysik nach den Daten des S1 E2, Lackierung in Weiß, Gelb und Grau
 - [ ] 🟡 Manuelles Schalten als Option (z. B. Q/E), Ganganzeige ist schon vorhanden
-- [x] 🔴 Geisterauto der eigenen Bestrunde – _umgesetzt in `js/ghost.js`: durchsichtiges Auto der schnellsten Runde je Auto (auch auf der Minikarte), gespeichert im Browser, in den Einstellungen abschaltbar; mit Testskript geprüft, im Browser noch anzuspielen_
+- [x] 🔴 Geisterauto der eigenen Bestrunde – _umgesetzt in Godot (`godot/scripts/ghost.gd`, `ghost_lap.gd`, im Renntest geprüft) und in der Browserfassung (`js/ghost.js`): durchsichtiges Auto der schnellsten Runde je Auto (auch auf der Minikarte), gespeichert im Browser, in den Einstellungen abschaltbar; mit Testskript geprüft, im Browser noch anzuspielen_
 - [ ] 🔴 Steuerung mit Gamepad
 - [ ] 🟡 Steuerung per Touch auf Handy und Tablet
 - [ ] 🟡 Beifahrer-Ansagen der nächsten Kurve („Links 3, über Kuppe“)

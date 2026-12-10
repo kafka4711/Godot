@@ -2,6 +2,7 @@ extends Control
 
 var course
 var car
+var ghost
 var checkpoint = 0
 var path = PackedVector2Array()
 var asphalt: Array
@@ -30,5 +31,7 @@ func _draw():
 	draw_rect(Rect2(path[0]-Vector2(3,3),Vector2(6,6)),Color.GOLD)
 	if checkpoint < course.data.checkpoints.size():
 		draw_arc(path[int(course.data.checkpoints[checkpoint])],6,0,TAU,24,Color.GOLD,2,true)
+	if ghost and ghost.model and ghost.model.visible:
+		draw_circle(Vector2(8,8)+Vector2(ghost.state.x,ghost.state.y)*factor,3.5,Color(1,1,1,0.85))
 	draw_set_transform(Vector2(8,8)+Vector2(car.x,car.y)*factor,car.heading)
 	draw_colored_polygon(PackedVector2Array([Vector2(8,0),Vector2(-5,-5),Vector2(-2,0),Vector2(-5,5)]),Color("ff4937"))
