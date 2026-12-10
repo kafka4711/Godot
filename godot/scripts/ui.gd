@@ -142,7 +142,7 @@ func race_hud(game):
 		if best <= 0 or t < best: best = t
 	timing.text = "Runde   %d / %d\nZeit   %s\nRundenzeit   %s\nBeste Runde   %s" % [
 		game.laps.size()+1, game.TOTAL_LAPS, time_text(game.elapsed), time_text(game.elapsed-game.lap_start), record_text(best)]
-	speed.text = "%s     %d km/h" % ["R" if car.gear < 0 else str(car.gear), roundi(car.speed/car.SCALE*3.6)]
+	speed.text = "%s%s     %d km/h" % ["R" if car.gear < 0 else str(car.gear), " M" if car.manual else "", roundi(car.speed/car.SCALE*3.6)]
 	rpm.value = 100*car.rpm/car.spec.maxRpm
 	rpm.modulate = Color.TOMATO if car.rpm > car.spec.shiftUpRpm-400 else Color.WHITE
 	surface.text = game.surface.name

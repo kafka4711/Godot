@@ -10,7 +10,7 @@ Fahre drei Runden über eine Schotterpiste durch den Wald, drifte mit der Handbr
 2. In Godot **4.7.2** im Projektmanager **Importieren** wählen und `godot/project.godot` öffnen.
 3. **F5** startet das Hauptmenü. Unter **Garage** das Auto wählen und mit **Fahren** das Rennen beginnen.
 
-Mit Godot im Suchpfad genügt im Repository auch `godot --path godot`. Alle Szenen, Texturen und Fahrzeugdaten sind enthalten. Das Spiel läuft offline. Godot speichert Rekorde pro Fahrzeug, Fahrzeugwahl und Einstellungen (Lenkhilfe, Geisterauto) in `user://rallye.cfg`, den Geist der Bestrunde je Fahrzeug in `user://rallye_ghost_<id>.dat`. Die Browserfassung verwendet weiterhin ihren eigenen lokalen Speicher.
+Mit Godot im Suchpfad genügt im Repository auch `godot --path godot`. Alle Szenen, Texturen und Fahrzeugdaten sind enthalten. Das Spiel läuft offline. Godot speichert Rekorde pro Fahrzeug, Fahrzeugwahl und Einstellungen (Lenkhilfe, Geisterauto, Schaltung) in `user://rallye.cfg`, den Geist der Bestrunde je Fahrzeug in `user://rallye_ghost_<id>.dat`. Die Browserfassung verwendet weiterhin ihren eigenen lokalen Speicher.
 
 Für einen Godot-Webexport im Editor die zur Engine-Version passenden Exportvorlagen installieren und unter **Projekt → Exportieren → Web** exportieren. Den erzeugten Ordner über einen Webserver bereitstellen. Für den direkten Start per Doppelklick steht die Browserfassung zur Verfügung.
 
@@ -38,6 +38,23 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 | ↑ ↓ + Enter (in Menüs) | Menüpunkt wählen (Fahren, Garage, Weiterfahren, Neustart, Hauptmenü) |
 | ← → (in der Garage) | Auto wählen                  |
 | Maus ziehen (in der Garage) | Um das Auto drehen     |
+| Q / E (nur Godot)  | Herunter- / Hochschalten (Einstellung „Schaltung: Manuell“) |
+
+**Gamepad (nur Godot, Xbox- oder PlayStation-Belegung):**
+
+| Gamepad | Aktion |
+|---|---|
+| Linker Stick | Lenken (stufenlos) |
+| R2 / L2 (Pedale) | Gas / Bremse (stufenlos; mit halbem Druck blockieren die Räder nicht) |
+| R1 / L1 (Schultertasten) | Hoch- / Herunterschalten (Einstellung „Schaltung: Manuell“) |
+| A bzw. ✕ (unten) | Handbremse |
+| Kreuz ← → | Kamera wechseln |
+| Kreuz ↓ (halten) | Nach hinten schauen |
+| Kreuz ↑ | Einstellungen (pausiert das Rennen) |
+| Y bzw. △ (oben) | Zurück zum letzten Checkpoint |
+| Start / Options | Pause |
+| Back / Share | Ton an/aus |
+| In Menüs | Kreuz oder Stick wählt, A bzw. ✕ bestätigt, B bzw. ○ zurück |
 | Esc / Enter (in der Garage) | Zurück ins Hauptmenü   |
 | ← → / Enter (in den Einstellungen) | Lenkhilfe bzw. Geisterauto an/aus |
 
@@ -160,7 +177,7 @@ Three.js wird bewusst als klassische Skriptdatei (`lib/three.min.js`) eingebunde
 
 ## An der Godot-Fassung mitarbeiten
 
-Die Hauptszene ist `godot/main.tscn`. Die Skripte in `godot/scripts/` trennen Vierradphysik (`car.gd`), Streckenabfragen und Höhenmodell (`course.gd`), Rennablauf (`game.gd`), Geisterauto (`ghost_lap.gd` für Aufzeichnung, `ghost.gd` für Speicher und Darstellung), Darstellung und Audio. Die Physik behält den Maßstab von 10,5 Streckeneinheiten pro Meter und rechnet bei 60 Physiktakten pro Sekunde mit vier Teilschritten pro Takt.
+Die Hauptszene ist `godot/main.tscn`. Die Skripte in `godot/scripts/` trennen Vierradphysik (`car.gd`), Streckenabfragen und Höhenmodell (`course.gd`), Rennablauf (`game.gd`), Geisterauto (`ghost_lap.gd` für Aufzeichnung, `ghost.gd` für Speicher und Darstellung), Eingabe von Tastatur und Gamepad (`controls.gd`), Darstellung und Audio. Die Physik behält den Maßstab von 10,5 Streckeneinheiten pro Meter und rechnet bei 60 Physiktakten pro Sekunde mit vier Teilschritten pro Takt.
 
 Die gepackten Godot-Szenen unter `godot/assets/` übernehmen Geometrien, Materialien, Lackierungen, Kennzeichen, Startnummern und Platzierung aus der Browserfassung. Gleiche Objekte verwenden Godots `MultiMesh`. Die Fahrzeugmodelle wurden zusätzlich in das Godot-Szenenformat umgewandelt. Urheber, Lizenzen und frühere Bearbeitungen stehen oben unter **Fahrzeugmodelle**. Die Ziele und Prioritäten stehen weiterhin in [ROADMAP.md](ROADMAP.md).
 

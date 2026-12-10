@@ -1,0 +1,89 @@
+extends RefCounted
+## Eingabe von Tastatur und Gamepad (Xbox- bzw. PlayStation-Belegung).
+##
+## Gamepad im Rennen:
+##   Linker Stick        Lenken (stufenlos)
+##   R2 / L2 (Pedale)     Gas / Bremse (stufenlos)
+##   R1 / L1              Hoch- / Herunterschalten (Schaltung „Manuell“)
+##   A bzw. ✕ (unten)     Handbremse
+##   Kreuz ← →            Kamera wechseln
+##   Kreuz ↓ (halten)     Nach hinten schauen
+##   Kreuz ↑              Einstellungen (pausiert das Rennen)
+##   Y bzw. △ (oben)      Zurück zum letzten Checkpoint
+##   Start / Options      Pause
+##   Back / Share         Ton an/aus
+## In Menüs: Kreuz oder linker Stick wählt, A bzw. ✕ bestätigt, B bzw. ○ zurück.
+
+const STICK_DEADZONE = 0.15     # kleine Ausschläge des Sticks ignorieren
+const PEDAL_DEADZONE = 0.05     # Pedale liegen in Ruhe nicht immer genau bei 0
+const MENU_STICK = 0.6          # Stickausschlag, der in Menüs einen Schritt auslöst
+
+var stick_x = 0.0
+var stick_y = 0.0
+var gas_pedal = 0.0
+var brake_pedal = 0.0
+var pad_buttons = {}            # gehaltene Gamepad-Tasten
+
+## Gamepad-Ereignis merken. Gibt für Menüschritte mit dem Stick die passende
+## Taste zurück (KEY_UP/KEY_DOWN), sonst KEY_NONE.
+func track(event):
+	if event is InputEventJoypadButton:
+		pad_buttons[event.button_index] = event.pressed
+	elif event is InputEventJoypadMotion:
+		var before = stick_y
+		match event.axis:
+			JOY_AXIS_LEFT_X: stick_x = event.axis_value
+			JOY_AXIS_LEFT_Y: stick_y = event.axis_value
+			JOY_AXIS_TRIGGER_RIGHT: gas_pedal = event.axis_value
+			JOY_AXIS_TRIGGER_LEFT: brake_pedal = event.axis_value
+		if event.axis == JOY_AXIS_LEFT_Y:
+			if before > -MENU_STICK and stick_y <= -MENU_STICK: return KEY_UP
+			if before < MENU_STICK and stick_y >= MENU_STICK: return KEY_DOWN
+	return KEY_NONE
+
+func held(button):
+	return pad_buttons.get(button,false)
+
+static func deadzone(value, zone):
+	var size = absf(value)
+	return 0.0 if size <= zone else signf(value)*(size-zone)/(1-zone)
+
+## Fahreingaben füllen; Tastatur und Gamepad addieren sich.
+func read(inputs, racing):
+	var key_left = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	var key_right = Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	var key_gas = Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var key_brake = Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	var steer = float(key_right)-float(key_left)+deadzone(stick_x,STICK_DEADZONE)
+	inputs.steer = clampf(steer,-1,1) if racing else 0.0
+	inputs.gas = maxf(float(key_gas),deadzone(gas_pedal,PEDAL_DEADZONE)) if racing else 0.0
+	inputs.brake = maxf(float(key_brake),deadzone(brake_pedal,PEDAL_DEADZONE)) if racing else 0.0
+	inputs.handbrake = racing and (Input.is_key_pressed(KEY_SPACE) or held(JOY_BUTTON_A))
+
+func look_back():
+	return Input.is_key_pressed(KEY_V) or held(JOY_BUTTON_DPAD_DOWN)
+
+## Gamepad-Taste → Aktion. Menüs bekommen die passende Taste der Tastatur,
+## im Rennen gibt es eigene Aktionen ("shift_up", "camera_prev", …).
+func action(button, in_menu):
+	if in_menu:
+		match button:
+			JOY_BUTTON_DPAD_UP: return KEY_UP
+			JOY_BUTTON_DPAD_DOWN: return KEY_DOWN
+			JOY_BUTTON_DPAD_LEFT: return KEY_LEFT
+			JOY_BUTTON_DPAD_RIGHT: return KEY_RIGHT
+			JOY_BUTTON_A: return KEY_ENTER
+			JOY_BUTTON_B: return KEY_ESCAPE
+			JOY_BUTTON_START: return KEY_ESCAPE
+			JOY_BUTTON_BACK: return KEY_M
+		return KEY_NONE
+	match button:
+		JOY_BUTTON_RIGHT_SHOULDER: return "shift_up"
+		JOY_BUTTON_LEFT_SHOULDER: return "shift_down"
+		JOY_BUTTON_DPAD_RIGHT: return KEY_C
+		JOY_BUTTON_DPAD_LEFT: return "camera_prev"
+		JOY_BUTTON_DPAD_UP: return "settings"
+		JOY_BUTTON_Y: return KEY_R
+		JOY_BUTTON_START: return KEY_ESCAPE
+		JOY_BUTTON_BACK: return KEY_M
+	return KEY_NONE

@@ -29,6 +29,101 @@ func tap(key):
 	press(key,true)
 	press(key,false)
 
+func pad(button, pressed = true):
+	var event = InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func pad_tap(button):
+	pad(button,true)
+	pad(button,false)
+
+func axis(which, value):
+	var event = InputEventJoypadMotion.new()
+	event.axis = which
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+## Gamepad: Pedale, Stick, Handbremse, Schalten, Kamera, Menüs (im laufenden Rennen aufrufen).
+func check_gamepad():
+	var g = game
+	axis(JOY_AXIS_TRIGGER_RIGHT,0.5)
+	axis(JOY_AXIS_LEFT_X,-1.0)
+	pad(JOY_BUTTON_A)
+	g._physics_process(DT)
+	check(absf(g.inputs.gas-0.45/0.95) < 0.001 and g.inputs.steer == -1 and g.inputs.handbrake,"Gamepad: Gaspedal stufenlos, Stick lenkt, ✕ Handbremse")
+	axis(JOY_AXIS_TRIGGER_RIGHT,0.0)
+	axis(JOY_AXIS_TRIGGER_LEFT,1.0)
+	axis(JOY_AXIS_LEFT_X,0.1)
+	pad(JOY_BUTTON_A,false)
+	g._physics_process(DT)
+	check(g.inputs.brake == 1 and g.inputs.gas == 0 and g.inputs.steer == 0 and not g.inputs.handbrake,"Gamepad: Bremspedal, Totzone am Stick")
+	axis(JOY_AXIS_TRIGGER_LEFT,0.0)
+	axis(JOY_AXIS_LEFT_X,0.0)
+	var mode = g.camera_mode
+	pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	var next_mode = g.camera_mode
+	pad_tap(JOY_BUTTON_DPAD_LEFT)
+	pad(JOY_BUTTON_DPAD_DOWN)
+	var back = g.controls.look_back()
+	pad(JOY_BUTTON_DPAD_DOWN,false)
+	check(next_mode == (mode+1)%4 and g.camera_mode == mode and back,"Gamepad: Kamera mit dem Kreuz, Rückblick mit ↓")
+	# Automatik: Schultertasten schalten nicht
+	g.place_car(150)
+	pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(g.car.gear == 1 and g.ui.notice.text.begins_with("Schaltung"),"Gamepad: Schalten nur mit Schaltung „Manuell“")
+	# Kreuz ↑ öffnet die Einstellungen, dort Schaltung auf Manuell, zurück und weiterfahren
+	pad_tap(JOY_BUTTON_DPAD_UP)
+	var opened = g.state == "settings" and g.settings_parent == "paused"
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	pad_tap(JOY_BUTTON_A)
+	var manual = g.car.manual and g.save_data.get_value("settings","manual",false)
+	pad_tap(JOY_BUTTON_B)
+	var paused = g.state == "paused"
+	pad_tap(JOY_BUTTON_START)
+	check(opened and manual and paused and g.state == "racing","Gamepad: Einstellungen über ↑, Schaltung umgestellt, Start fährt weiter")
+	pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	var up = g.car.gear
+	g.car.shift_timer = 0
+	pad_tap(JOY_BUTTON_LEFT_SHOULDER)
+	var down = g.car.gear
+	g.car.shift_timer = 0
+	pad_tap(JOY_BUTTON_LEFT_SHOULDER)
+	var reverse = g.car.gear
+	g.car.shift_timer = 0
+	pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(up == 2 and down == 1 and reverse == -1 and g.car.gear == 1,"Gamepad: R1 / L1 schalten, im Stand bis in den Rückwärtsgang")
+	# Mit manueller Schaltung bleibt der Gang drin, der Motor läuft in den Begrenzer
+	g.place_car(150)
+	axis(JOY_AXIS_TRIGGER_RIGHT,1.0)
+	var top_rpm = 0.0
+	for i in 300:
+		g._physics_process(DT)
+		top_rpm = maxf(top_rpm,g.car.rpm)
+	axis(JOY_AXIS_TRIGGER_RIGHT,0.0)
+	check(g.car.gear == 1 and top_rpm >= g.car.spec.maxRpm-1,"Manuell: kein automatisches Hochschalten, Drehzahlbegrenzer")
+	for i in 4:
+		g.car.shift_timer = 0
+		g.car.shift(1)
+	g.car.shift_timer = 0
+	var refused = not g.car.shift(-1) or g.car.gear >= 4
+	var forward = Vector2.from_angle(g.car.heading)
+	g.car.vx = forward.x*150/3.6*g.car.SCALE
+	g.car.vy = forward.y*150/3.6*g.car.SCALE
+	g.car.gear = 2
+	g.car.shift_timer = 0
+	check(refused and not g.car.shift(-1) and g.car.gear == 2,"Manuell: kein Herunterschalten, das den Motor überdreht")
+	# Zurück auf Automatik für das restliche Rennen (über die Tastatur)
+	g.car.manual = false
+	g.save_data.set_value("settings","manual",false)
+	g.place_car(150)
+	pad_tap(JOY_BUTTON_Y)
+	check(g.last_checkpoint == 150 and g.course.nearest(g.car.x,g.car.y).x == 152,"Gamepad: △ setzt auf den Checkpoint zurück")
+
 func load_game():
 	game = load("res://main.tscn").instantiate()
 	game.save_path = save_file
@@ -106,6 +201,17 @@ func run():
 	tap(KEY_RIGHT)
 	check(game.car.spec.id == "compact","Fahrzeugwechsel")
 	tap(KEY_ESCAPE)
+	pad_tap(JOY_BUTTON_DPAD_UP)
+	axis(JOY_AXIS_LEFT_Y,1.0)
+	axis(JOY_AXIS_LEFT_Y,0.0)
+	var stick_menu = game.ui.selected == 1
+	pad_tap(JOY_BUTTON_A)
+	var pad_garage = game.state == "garage"
+	pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	var pad_car = game.car.spec.id == "compact"
+	pad_tap(JOY_BUTTON_B)
+	check(stick_menu and pad_garage and pad_car and game.state == "menu","Gamepad im Menü: Kreuz, Stick, ✕ und ○")
 	game.start_race()
 	tap(KEY_P)
 	game._physics_process(DT)
@@ -136,6 +242,7 @@ func run():
 	tap(KEY_C)
 	tap(KEY_M)
 	check(game.camera_mode == 1 and game.get_node("Sound").muted,"Kamera und Ton umgeschaltet")
+	check_gamepad()
 	check_track_features()
 	game.start_race()
 	var record_laps = 0

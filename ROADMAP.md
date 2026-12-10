@@ -164,9 +164,9 @@ _Umgesetzt: „Einstellungen“ im Haupt- und Pausemenü mit dem Schalter „Len
 ### v0.2 – Mehr Spielspaß
 - [x] 🔴 Cockpit-Ansicht (First Person), umschaltbar mit C
 - [x] 🔴 Realistische Fahrphysik nach den Daten des S1 E2, Lackierung in Weiß, Gelb und Grau
-- [ ] 🟡 Manuelles Schalten als Option (z. B. Q/E), Ganganzeige ist schon vorhanden
+- [x] 🟡 Manuelles Schalten als Option (z. B. Q/E), Ganganzeige ist schon vorhanden – _umgesetzt in Godot: Einstellung „Schaltung: Automatik/Manuell“, Q/E bzw. L1/R1, Drehzahlbegrenzer, kein Herunterschalten über die Höchstdrehzahl, im Stand bis in den Rückwärtsgang; im Renntest geprüft_
 - [x] 🔴 Geisterauto der eigenen Bestrunde – _umgesetzt in Godot (`godot/scripts/ghost.gd`, `ghost_lap.gd`, im Renntest geprüft) und in der Browserfassung (`js/ghost.js`): durchsichtiges Auto der schnellsten Runde je Auto (auch auf der Minikarte), gespeichert im Browser, in den Einstellungen abschaltbar; mit Testskript geprüft, im Browser noch anzuspielen_
-- [ ] 🔴 Steuerung mit Gamepad
+- [x] 🔴 Steuerung mit Gamepad – _umgesetzt in Godot (`godot/scripts/controls.gd`): Stick lenkt, R2/L2 als stufenlose Pedale, R1/L1 schalten, ✕ Handbremse, Kreuz für Kamera, Rückblick und Einstellungen, Menüs komplett bedienbar; mit simulierten Gamepad-Eingaben geprüft, mit echtem Gamepad noch anzuspielen_
 - [ ] 🟡 Steuerung per Touch auf Handy und Tablet
 - [ ] 🟡 Beifahrer-Ansagen der nächsten Kurve („Links 3, über Kuppe“)
 - [~] 🟢 Einstellungsmenü (Rundenzahl, Lautstärke, Grafikqualität) – _begonnen: „Einstellungen“ im Haupt- und Pausemenü mit Lenkhilfe und Geisterauto (`js/settings.js`); Rundenzahl, Lautstärke und Grafikqualität fehlen noch_

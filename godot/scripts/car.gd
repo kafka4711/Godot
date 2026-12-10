@@ -25,10 +25,11 @@ var ground_roll: float
 var yaw_rate: float
 var steer_angle: float
 var steer_assist = true
+var manual = false   # manuelle Schaltung (shift), sonst Automatik
 var gear = 1
 var rpm: float
 var boost: float
-var throttle: bool
+var throttle: float   # Gaspedal 0 … 1 (Tastatur: 0 oder 1)
 var shift_timer: float
 var since_upshift: float
 var brake_level: float
@@ -92,7 +93,7 @@ func reset(point, angle):
 	gear = 1
 	rpm = spec.idleRpm
 	boost = 0
-	throttle = false
+	throttle = 0.0
 	shift_timer = 0
 	since_upshift = 0
 	brake_level = 0
@@ -132,18 +133,18 @@ func gear_ratio(g):
 func rpm_at(u, g):
 	return absf(u * gear_ratio(g)) * RPM / spec.tireRadius
 
-func update_gearbox(h, u, velocity, inputs):
-	if velocity < 0.5:
-		if gear > 0 and inputs.brake and not inputs.gas:
+func update_gearbox(h, u, velocity, gas, brake):
+	if velocity < 0.5 and not manual:
+		if gear > 0 and brake > 0 and gas <= 0:
 			gear = -1
 			return
-		if gear < 0 and inputs.gas and not inputs.brake:
+		if gear < 0 and gas > 0 and brake <= 0:
 			gear = 1
 			return
 	if shift_timer > 0:
 		shift_timer -= h
 		return
-	if gear < 1: return
+	if gear < 1 or manual: return
 	since_upshift += h
 	var revs = rpm_at(u, gear)
 	if gear < spec.gears.size() and revs > spec.shiftUpRpm:
@@ -153,6 +154,20 @@ func update_gearbox(h, u, velocity, inputs):
 	elif gear > 1 and revs < spec.shiftDownRpm and since_upshift > 1 and rpm_at(u, gear-1) < spec.shiftUpRpm - 600:
 		gear -= 1
 		shift_timer = spec.shiftTime * 0.6
+
+## Manuell schalten: dir = 1 hoch, −1 runter. Zwischen 1 und R nur fast im Stand;
+## kein Herunterschalten, das den Motor überdrehen würde. Gibt true zurück, wenn geschaltet wurde.
+func shift(dir):
+	if not manual or shift_timer > 0: return false
+	var u = (vx * cos(heading) + vy * sin(heading)) / SCALE
+	var next = gear + dir
+	if next == 0: next = -1 if dir < 0 else 1
+	if next > spec.gears.size() or next < -1: return false
+	if (gear < 0) != (next < 0) and absf(u) > 1.5: return false
+	if next > 0 and dir < 0 and rpm_at(u, next) > spec.maxRpm: return false
+	gear = next
+	shift_timer = spec.shiftTime
+	return true
 
 func transfer(left, right, count, lock):
 	if lock <= 0: return
@@ -173,24 +188,26 @@ func drivetrain(h):
 	var avg = 0.0
 	for i in 4: avg += share[i] * wheel_omega[i]
 	var signed_rpm = avg * ratio * RPM
-	boost = clampf(boost + (float(throttle) - boost) * h * 3 / s.turboLag, 0, 1)
+	boost = clampf(boost + (throttle - boost) * h * 3 / s.turboLag, 0, 1)
 	var boost_factor = lerpf(s.baseBoost, 1, boost)
 	var torque = 0.0
 	var engaged = false
 	var target = s.idleRpm
 	if shift_timer > 0:
 		target = maxf(s.idleRpm, signed_rpm)
-	elif absi(gear) == 1 and signed_rpm < (s.launchRpm if throttle else s.idleRpm * 1.2):
-		if throttle:
-			target = s.launchRpm
-			torque = torque_at(rpm) * boost_factor
+	elif absi(gear) == 1 and signed_rpm < (s.launchRpm if throttle > 0 else s.idleRpm * 1.2):
+		if throttle > 0:
+			target = lerpf(s.idleRpm, s.launchRpm, throttle)
+			torque = torque_at(rpm) * boost_factor * throttle
 	else:
 		engaged = true
 		var revs = maxf(signed_rpm, s.idleRpm)
-		if throttle and signed_rpm < s.maxRpm:
-			torque = torque_at(revs) * boost_factor
+		# Teilgas: zwischen Motorbremse und vollem Moment überblendet
+		var drag = -s.engineBrake * (0.3 + 0.7 * minf(revs / s.maxRpm, 1))
+		if throttle > 0 and signed_rpm < s.maxRpm:
+			torque = lerpf(drag, torque_at(revs) * boost_factor, throttle)
 		else:
-			torque = -s.engineBrake * (0.3 + 0.7 * minf(revs / s.maxRpm, 1))
+			torque = drag
 	if engaged: rpm = clampf(signed_rpm, s.idleRpm, s.maxRpm)
 	else: rpm = lerpf(rpm, minf(target, s.maxRpm), 1-exp(-15*h))
 	for i in 4:
@@ -253,10 +270,14 @@ func step(h, inputs, surface, slope):
 	for i in 2:
 		steer_wheel[i] = atan(s.wheelbase * tangent / (s.wheelbase - wheel_y[i] * tangent))
 
-	update_gearbox(h, u, velocity, inputs)
-	throttle = inputs.gas if gear > 0 else inputs.brake
-	var brake = inputs.brake if gear > 0 else inputs.gas
-	brake_level = clampf(brake_level + (1 if brake else -1) * BRAKE_RAMP * h, 0, 1)
+	# Pedale 0 … 1 (Tastatur liefert true/false); mit Automatik ist im Rückwärtsgang die Bremse das Gas
+	var gas = clampf(float(inputs.gas), 0, 1)
+	var pedal = clampf(float(inputs.brake), 0, 1)
+	update_gearbox(h, u, velocity, gas, pedal)
+	var forward = gear > 0 or manual
+	throttle = gas if forward else pedal
+	var brake = pedal if forward else gas
+	brake_level = move_toward(brake_level, brake, BRAKE_RAMP * h)
 	drivetrain(h)
 	update_loads()
 
@@ -285,7 +306,7 @@ func step(h, inputs, surface, slope):
 		wheel_omega[i] = move_toward(omega, 0, h * braking / inertia[i])
 		tire_force(i, wheel_omega[i], vl, vt, grip)
 		wheel_slip[i] = kappa
-		if throttle and wheel_torque[i] != 0 and kappa > s.peakSlipRatio:
+		if throttle > 0 and wheel_torque[i] != 0 and kappa > s.peakSlipRatio:
 			spin_amount = maxf(spin_amount, clampf((kappa - s.peakSlipRatio) / (3*s.peakSlipRatio), 0, 1))
 		var tx = tire_fx * c - tire_fy * d
 		var ty = tire_fx * d + tire_fy * c
@@ -301,7 +322,7 @@ func step(h, inputs, surface, slope):
 	vy += (ax * fy + ay * fx - G * slope.y) * h * SCALE
 	yaw_rate += torque / s.inertia * h
 	update_body(h)
-	if not throttle and speed < STOP_SPEED * SCALE:
+	if throttle <= 0 and speed < STOP_SPEED * SCALE:
 		vx = 0
 		vy = 0
 		yaw_rate *= 0.5

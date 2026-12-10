@@ -4,6 +4,7 @@ const Car = preload("res://scripts/car.gd")
 const Course = preload("res://scripts/course.gd")
 const Scenery = preload("res://scripts/scenery.gd")
 const Ghost = preload("res://scripts/ghost.gd")
+const Controls = preload("res://scripts/controls.gd")
 const MODELS = {"groupB":preload("res://assets/groupB.scn"), "compact":preload("res://assets/compact.scn")}
 const TOTAL_LAPS = 3
 const COUNTDOWN = 3.0
@@ -12,13 +13,14 @@ const FOV = [62.0,62.0,72.0,66.0]
 const BOOST = [14.0,14.0,8.0,12.0]
 const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"]]
 const PAUSE = [["resume","Weiterfahren"],["drive","Neustart"],["settings","Einstellungen"],["main","Hauptmenü"]]
-const HELP = "↑ / W   Gas     ↓ / S   Bremsen und rückwärts\n← → / A D   Lenken     Leertaste   Handbremse\nC   Kamera     V halten   Rückblick     M   Ton\nR   Checkpoint     P / Esc   Pause"
+const HELP = "↑ / W   Gas     ↓ / S   Bremsen und rückwärts\n← → / A D   Lenken     Leertaste   Handbremse\nC   Kamera     V halten   Rückblick     M   Ton\nQ / E   Schalten (Manuell)     R   Checkpoint     P / Esc   Pause\nGamepad   R2 / L2 Gas und Bremse · R1 / L1 Schalten · ✕ Handbremse\nKreuz ← → Kamera · ↓ Rückblick · ↑ Einstellungen"
 
 var save_path = "user://rallye.cfg"
 var course = Course.new()
 var car
 var scenery
 var ghost = Ghost.new()
+var controls = Controls.new()
 var model: Node3D
 var body: Node3D
 var wheels = []
@@ -48,7 +50,7 @@ var orbit_pitch = 0.28
 var orbit_idle = 0.0
 var shake_time = 0.0
 var landing_shake = 0.0
-var inputs = {"steer":0.0,"gas":false,"brake":false,"handbrake":false}
+var inputs = {"steer":0.0,"gas":0.0,"brake":0.0,"handbrake":false}
 @onready var ui = $UI
 @onready var camera = $Camera
 
@@ -70,6 +72,7 @@ func select_car(id):
 		model.queue_free()
 	car = Car.new(course.data.cars[id])
 	car.steer_assist = save_data.get_value("settings","assist",true)
+	car.manual = save_data.get_value("settings","manual",false)
 	ghost.set_car(car.spec,MODELS[id])
 	model = MODELS[id].instantiate()
 	add_child(model)
@@ -136,8 +139,9 @@ func pause_menu(selected = 0):
 func settings(selected = 0):
 	state = "settings"
 	ui.menu("EINSTELLUNGEN","",[["toggle","Lenkhilfe   ·   "+("An" if car.steer_assist else "Aus")],
-		["ghost","Geisterauto   ·   "+("An" if ghost.enabled else "Aus")],["back","Zurück"]],
-		"Lenkhilfe: Das Auto lenkt im Drift selbst gegen.\nGeisterauto: Ein durchsichtiges Auto fährt deine\nBestrunde mit diesem Auto nach.\n← → oder Enter zum Umschalten.",selected)
+		["ghost","Geisterauto   ·   "+("An" if ghost.enabled else "Aus")],
+		["gearbox","Schaltung   ·   "+("Manuell" if car.manual else "Automatik")],["back","Zurück"]],
+		"Lenkhilfe: Das Auto lenkt im Drift selbst gegen.\nGeisterauto: Ein durchsichtiges Auto fährt deine\nBestrunde mit diesem Auto nach.\nSchaltung Manuell: Q / E bzw. L1 / R1 am Gamepad.\n← → oder Enter zum Umschalten.",selected)
 
 func menu_action(id):
 	match id:
@@ -170,6 +174,11 @@ func menu_action(id):
 			save_data.set_value("settings","ghost",ghost.enabled)
 			persist()
 			settings(1)
+		"gearbox":
+			car.manual = not car.manual
+			save_data.set_value("settings","manual",car.manual)
+			persist()
+			settings(2)
 		"resume":
 			state = paused_from
 			ui.panel.hide()
@@ -187,8 +196,40 @@ func _input(event):
 		orbit += event.relative.x*0.007
 		orbit_pitch = clampf(orbit_pitch+event.relative.y*0.007,0.03,1.25)
 		orbit_idle = 0
+	var stick_step = controls.track(event)
+	var in_menu = state not in ["countdown","racing"]
+	if stick_step != KEY_NONE and in_menu and state != "garage":
+		handle_key(stick_step)
+		return
+	if event is InputEventJoypadButton:
+		if not event.pressed: return
+		var mapped = controls.action(event.button_index,in_menu)
+		if mapped is String: pad_action(mapped)
+		elif mapped != KEY_NONE: handle_key(mapped)
+		return
 	if not event is InputEventKey or not event.pressed or event.echo: return
-	var key = event.keycode
+	handle_key(event.keycode)
+
+## Gamepad-Aktionen ohne passende Taste der Tastatur.
+func pad_action(id):
+	match id:
+		"shift_up": shift(1)
+		"shift_down": shift(-1)
+		"camera_prev":
+			camera_mode = posmod(camera_mode-1,CAMERAS.size())
+			snap = true
+			message(CAMERAS[camera_mode],0.9)
+		"settings":
+			paused_from = state
+			pause_menu(2)
+			menu_action("settings")
+
+func shift(dir):
+	if state not in ["countdown","racing"]: return
+	if not car.manual: message("Schaltung: Automatik (in den Einstellungen umstellen)",1.5)
+	else: car.shift(dir)
+
+func handle_key(key):
 	if key == KEY_M:
 		$Sound.muted = not $Sound.muted
 		message("Ton aus" if $Sound.muted else "Ton an",0.8)
@@ -205,12 +246,14 @@ func _input(event):
 			paused_from = state
 			pause_menu()
 	elif state == "settings" and key == KEY_ESCAPE: menu_action("back")
-	elif state == "settings" and ui.selected < 2 and key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]: ui.confirm()
+	elif state == "settings" and ui.selected < 3 and key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]: ui.confirm()
 	elif state in ["menu","paused","finished","settings"]:
 		if key in [KEY_UP,KEY_W]: ui.select(ui.selected-1)
 		elif key in [KEY_DOWN,KEY_S]: ui.select(ui.selected+1)
 		elif key in [KEY_ENTER,KEY_KP_ENTER]: ui.confirm()
 	elif state == "racing" and key == KEY_R: place_car((last_checkpoint+2)%course.points.size())
+	elif key == KEY_E: shift(1)
+	elif key == KEY_Q: shift(-1)
 
 func message(text, seconds):
 	ui.notice.text = text
@@ -233,12 +276,7 @@ func _physics_process(dt):
 		else: message(str(ceili(countdown)),1)
 	var racing = state == "racing"
 	if racing: elapsed += dt
-	inputs.gas = racing and (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
-	inputs.brake = racing and (Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
-	var left = racing and (Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
-	var right = racing and (Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))
-	inputs.steer = float(right)-float(left)
-	inputs.handbrake = racing and Input.is_key_pressed(KEY_SPACE)
+	controls.read(inputs,racing)
 	var near = course.nearest(car.x,car.y)
 	surface = course.data.surfaces.air if car.airborne else course.surface(near)
 	var slope = Vector2.ZERO if car.airborne else course.gradient(car.x,car.y)
@@ -328,7 +366,7 @@ func _process(dt):
 		camera.fov = 45 if in_garage else 62
 		snap = true
 		return
-	var back = Input.is_key_pressed(KEY_V)
+	var back = controls.look_back()
 	if back != looking_back:
 		snap = true
 		looking_back = back

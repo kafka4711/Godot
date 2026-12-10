@@ -36,5 +36,22 @@ func _initialize():
 		var ref = TARGETS[id][2]
 		print("Drift, Ausrollen, Rückwärtsfahrt: %.4f, %.4f, %.6f" % [drift.x,drift.y,drift.heading])
 		valid = valid and absf(drift.x-ref[0]) < 0.05 and absf(drift.y-ref[1]) < 0.05 and absf(drift.heading-ref[2]) < 0.0001 and drift.gear == -1
+	# Gamepad-Pedale (nur Godot): Halbgas beschleunigt langsamer, ein Viertel Bremsdruck verzögert schwächer.
+	# Halber Druck blockiert die Räder nicht mehr und bremst deshalb fast so gut wie voll.
+	var spec = course.data.cars.groupB
+	var road = course.data.surfaces.road
+	var results = []
+	for amount in [1.0,0.5]:
+		var car = Car.new(spec)
+		var t = 0.0
+		while car.speed/Car.SCALE*3.6 < 100 and t < 60:
+			car.update(DT,{"gas":amount,"steer":0,"brake":0.0,"handbrake":false},road,Vector2.ZERO)
+			t += DT
+		var start = Vector2(car.x,car.y)
+		while car.speed > 1:
+			car.update(DT,{"gas":0.0,"steer":0,"brake":1.0 if amount == 1.0 else 0.25,"handbrake":false},road,Vector2.ZERO)
+		results.append([t,(Vector2(car.x,car.y)-start).length()/Car.SCALE])
+	print("Pedale voll: 0–100 in %.2f s, Bremsweg %.1f m · Halbgas %.2f s, Viertelbremse %.1f m" % [results[0][0],results[0][1],results[1][0],results[1][1]])
+	valid = valid and results[1][0] > results[0][0]*1.2 and results[1][1] > results[0][1]*1.3
 	if not valid: push_error("Abweichung von der Fahrphysik der Browserfassung.")
 	quit(0 if valid else 1)
