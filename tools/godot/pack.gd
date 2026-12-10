@@ -14,23 +14,25 @@ func _initialize():
 	if ids.is_empty(): ids = PackedStringArray(["track", "groupB", "compact"])
 	for id in ids:
 		var data = JSON.parse_string(FileAccess.get_file_as_string(source.path_join(id + ".json")))
-		var textures = []
-		for encoded in data.textures:
-			var bytes = Marshalls.base64_to_raw(encoded)
-			var image = Image.new()
-			var error = image.load_jpg_from_buffer(bytes) if bytes[0] == 255 else image.load_png_from_buffer(bytes)
-			assert(error == OK)
-			if image.detect_alpha() != Image.ALPHA_NONE: image.fix_alpha_edges()
-			image.generate_mipmaps()
-			textures.append(ImageTexture.create_from_image(image))
+		var textures = read_textures(data)
 		materials.clear()
 		for m in data.materials:
 			var mat = StandardMaterial3D.new()
 			mat.albedo_color = Color(m.color, m.alpha)
+			if m.get("normal", -1) >= 0:
+				mat.normal_enabled = true
+				mat.normal_texture = textures[int(m.normal)]
+				mat.roughness_texture = textures[int(m.surface)]
+				mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+				mat.vertex_color_use_as_albedo = true
+				if m.heightScale > 0:
+					mat.heightmap_enabled = true
+					mat.heightmap_texture = mat.roughness_texture
+					mat.heightmap_scale = m.heightScale
 			mat.roughness = m.rough
 			mat.texture_repeat = m.repeat
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			mat.metallic_specular = 0.0 if m.rough == 1.0 else 0.35
+			mat.metallic_specular = 0.35 if mat.normal_enabled or m.rough < 1.0 else 0.0
 			if m.double: mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			if m.tex >= 0: mat.albedo_texture = textures[int(m.tex)]
 			if m.alpha < 1: mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -48,6 +50,29 @@ func _initialize():
 		root.free()
 	quit()
 
+func read_textures(data):
+	var textures = []
+	var ground_maps = {}
+	for m in data.materials:
+		if m.get("normal", -1) >= 0:
+			for id in [m.tex, m.normal, m.surface]: ground_maps[int(id)] = true
+	for i in data.textures.size():
+		var bytes = Marshalls.base64_to_raw(data.textures[i])
+		var image = Image.new()
+		var error = image.load_jpg_from_buffer(bytes) if bytes[0] == 255 else image.load_png_from_buffer(bytes)
+		assert(error == OK)
+		if image.detect_alpha() != Image.ALPHA_NONE: image.fix_alpha_edges()
+		image.generate_mipmaps()
+		if ground_maps.has(i):
+			# Die großen Pistenkarten einschließlich ihrer Mipmaps kompakt in der Szene ablegen.
+			var texture = PortableCompressedTexture2D.new()
+			texture.keep_compressed_buffer = true
+			texture.create_from_image(image, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY, false, 0.94)
+			textures.append(texture)
+		else:
+			textures.append(ImageTexture.create_from_image(image))
+	return textures
+
 func floats(encoded):
 	return Marshalls.base64_to_raw(encoded).to_float32_array()
 
@@ -57,6 +82,10 @@ func make_mesh(g):
 	var normals = Marshalls.base64_to_raw(g.normal).to_vector3_array()
 	var uv = Marshalls.base64_to_raw(g.uv).to_vector2_array()
 	for i in uv.size(): uv[i].y = 1.0 - uv[i].y
+	var tint = floats(g.get("tint", ""))
+	var colors = PackedColorArray()
+	for i in range(0, tint.size(), 3):
+		colors.append(Color(tint[i], tint[i+1], tint[i+2]))
 	var indices = Marshalls.base64_to_raw(g.index).to_int32_array()
 	for group in g.groups:
 		var faces = indices.slice(int(group[0]), int(group[0] + group[1]))
@@ -71,8 +100,18 @@ func make_mesh(g):
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		if not uv.is_empty(): arrays[Mesh.ARRAY_TEX_UV] = uv
 		arrays[Mesh.ARRAY_INDEX] = faces
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if not colors.is_empty(): arrays[Mesh.ARRAY_COLOR] = colors
 		var mat = materials[int(group[2])]
+		if mat.normal_enabled:
+			# Tangenten erst nach UV-Spiegelung und Umkehrung des Drehsinns berechnen.
+			var source = ArrayMesh.new()
+			source.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var surface = SurfaceTool.new()
+			surface.create_from(source, 0)
+			surface.generate_tangents()
+			surface.commit(mesh)
+		else:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		if g.colors:
 			mat = mat.duplicate()
 			mat.vertex_color_use_as_albedo = true
