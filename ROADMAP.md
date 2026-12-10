@@ -140,7 +140,7 @@ _Umgesetzt: „Einstellungen“ im Haupt- und Pausemenü mit dem Schalter „Len
 - Mit Lenkhilfe alles wie bisher fährt.
 - Ohne Lenkhilfe das Auto nicht von selbst gegenlenkt und sich Drifts per Tastatur abfangen lassen.
 
-### [ ] 🔴 Bremsen des Gruppe-B-Autos stärker
+### [x] 🔴 Bremsen des Gruppe-B-Autos stärker
 > „Die Bremsen des Quattros fühlen sich nicht stark genug an. Gleiche das mit Daten ab, die dir erreichbar sind.“
 
 **Warum:** Das Auto verzögert schwächer, als man es von einem Rallyeauto erwartet.
@@ -149,6 +149,7 @@ _Umgesetzt: „Einstellungen“ im Haupt- und Pausemenü mit dem Schalter „Len
 - Die Bremse auf Asphalt und Schotter die Räder blockieren kann, sodass die Haftung der Reifen die Verzögerung begrenzt und nicht die Bremse.
 - Die Bremsverteilung so ist, dass beim Vollbremsen nicht zuerst die Hinterräder blockieren.
 **Hinweise:** Erste Rechnung: Mit 3400 Nm und 60 % vorne schafft die Vorderachse nur ca. 6,6 kN Bremskraft, obwohl sie beim Bremsen auf Asphalt ca. 9 kN übertragen könnte. Die Hinterachse blockiert dagegen früh. Ergebnis: nur ca. 0,8 g auf Asphalt. Das Bremsmoment sollte also deutlich steigen. Danach auch den Kompakt 16V prüfen.
+**Ergebnis:** Gruppe B 5500 Nm mit 74 % vorne, Kompakt 16V 4000 Nm mit 80 % vorne. Die Vorderräder blockieren auf Asphalt und Schotter zuerst, die Verzögerung begrenzt jetzt die Haftung (ca. 0,89 g auf Asphalt, 0,74 g auf Schotter). Beim Vollbremsen in der Kurve schwimmt das Heck nur noch bis ca. 17° statt sich zu drehen (vorher bis 98°). Zum Vorbild gab es keine belastbaren Bremsdaten, die Werte sind aus der Achslast abgeleitet (siehe README). Nur mit einem automatischen Physiktest geprüft, nicht von Hand gefahren.
 
 ---
 

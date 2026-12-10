@@ -94,8 +94,12 @@ const CARS = {
     diffLockRear: 0.45,
 
     // Bremsen und Widerstände
-    brakeTorque: 3400,       // Nm gesamt
-    brakeFront: 0.6,
+    // Bremsmoment mit Reserve: Für 1 g auf Asphalt reichen rechnerisch 1170 kg · 9,81 · 0,32 m ≈ 3700 Nm,
+    // mit 5500 Nm blockieren die Räder auf jedem Untergrund, die Haftung begrenzt die Verzögerung.
+    // Verteilung nach der Achslast beim Bremsen: statisch 56 % vorne, bei 0,8–1 g etwa 72–76 %.
+    // Mit 74 % blockieren die Vorderräder zuerst, das Heck bleibt beim Bremsen in der Kurve stabil.
+    brakeTorque: 5500,       // Nm gesamt
+    brakeFront: 0.74,
     handbrakeTorque: 2400,   // Nm an der Hinterachse
     dragCoeff: 0.48,         // ½·ρ·cw·A
 
@@ -196,8 +200,10 @@ const CARS = {
     diffLockRear: 0,
 
     // Bremsen (vorne innenbelüftete Scheiben, hinten Trommeln) und Widerstände
-    brakeTorque: 2700,       // Nm gesamt
-    brakeFront: 0.7,
+    // Achslast beim Bremsen: statisch 62 % vorne, bei 0,8–0,9 g etwa 80 %. Der Bremskraftregler
+    // der Hinterachse hält das Heck leicht unterbremst, die Vorderräder blockieren zuerst.
+    brakeTorque: 4000,       // Nm gesamt
+    brakeFront: 0.8,
     handbrakeTorque: 1800,
     dragCoeff: 0.40,         // ½·ρ·cw·A mit cw ≈ 0,36 und A ≈ 1,87 m²
 

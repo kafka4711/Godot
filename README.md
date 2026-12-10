@@ -64,6 +64,7 @@ Im Spiel tragen die Autos neutrale Namen, ohne Marken und Logos.
 | Radstand | 2224 mm |
 | 0–100 km/h | ca. 3,1 s auf Asphalt (Werksangabe), im Spiel ca. 3,5 s auf Asphalt und 4,2 s auf Schotter |
 | Höchstgeschwindigkeit | ca. 215 km/h (Rallye-Übersetzung) |
+| Bremsen | 5500 Nm gesamt, 74 % vorne; von 100 km/h ca. 44 m auf Asphalt (0,89 g) und 53 m auf Schotter (0,74 g) |
 
 ### Kompakt 16V (Vorbild: Corsa B GSi 16V, 1993–1994, mit Rallyefahrwerk)
 
@@ -76,6 +77,7 @@ Im Spiel tragen die Autos neutrale Namen, ohne Marken und Logos.
 | Fahrwerk | Rallyefahrwerk: straffere Federn und Dämpfer, ca. 30 mm höher, Schotterreifen 185/65 R14 |
 | 0–100 km/h | Serie 9,5 s; im Spiel ca. 9,8 s auf Asphalt (schwerer durch Käfig) und 11 s auf Schotter |
 | Höchstgeschwindigkeit | Serie 195 km/h, im Spiel ca. 194 km/h |
+| Bremsen | 4000 Nm gesamt, 80 % vorne; von 100 km/h ca. 45 m auf Asphalt und 54 m auf Schotter |
 
 Typisch Fronttriebler: Mit Gas schiebt er über die Vorderräder, beim Gaswegnehmen in der Kurve dreht das Heck leicht ein, und das kurveninnere Hinterrad wird in schnellen Kurven fast entlastet. Aus engen Kehren dreht das entlastete innere Vorderrad durch (offenes Differential).
 
@@ -109,6 +111,8 @@ Das Modell rechnet mit vier einzelnen Rädern:
 - **Lenkung:** Wie bei einem locker gehaltenen Lenkrad drehen die Vorderräder durch den Nachlauf ein Stück in die Fahrtrichtung. Das fängt Drifts ab.
 
 Getriebeübersetzungen, Fahrwerks- und Reifenwerte sind plausible Schätzungen.
+
+**Bremsen:** Zur Bremsanlage des S1 E2 (Scheiben, Sättel) waren keine belastbaren Daten zu finden. Die Bremswerte sind deshalb aus der Fahrphysik abgeleitet: Das Bremsmoment liegt deutlich über dem, was die Reifen übertragen können (Gruppe B: ca. 3700 Nm für 1 g), sodass die Räder auf jedem Untergrund blockieren und die Haftung die Verzögerung begrenzt. Die Verteilung folgt der Achslast beim Bremsen (Schwerpunkthöhe und Radstand aus `js/cars.js`), damit die Vorderräder vor den Hinterrädern blockieren. Für Rallyeautos werden als Ausgangspunkt etwa 70 % vorne genannt ([HP Academy, „Rally car brake system design“](https://www.hpacademy.com/forum/brake-system-design-and-optimization/show/rally-car-brake-system-design/)); Hintergrund zur Bremskraftverteilung: [Wikipedia, „Brake bias“](https://en.wikipedia.org/wiki/Brake_bias).
 
 ## Projektstruktur
 
