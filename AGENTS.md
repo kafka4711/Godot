@@ -40,7 +40,8 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 | `js/posts.js` | Umfahrbare Leitpfosten (Treffer, Flugphase, Liegenbleiben) | `MarkerPosts`, `POST` |
 | `js/scenery.js` | Streckendeko: jubelnde Zuschauer mit Absperrband (einzelne auf der Piste springen vor dem Auto weg, `reset()` beim Neustart), Richtungstafeln und Strohballen an engen Kurven, Pavillons, Felsen, Büsche; liefert Kollisionskreise (`colliders`) | `TrackScenery`, `SCENERY` |
 | `js/audio.js` | Synthetischer Motorsound (Web Audio), Zylinderzahl und Turbo aus `car.spec` | `EngineSound` |
-| `js/settings.js` | Einstellungen (Lenkhilfe), gespeichert im Browser (`rallye.settings`) | `Settings`, `SETTINGS` |
+| `js/ghost.js` | Geisterauto: Bestrunde aufzeichnen (`GhostLap`, ohne `THREE`), im Browser speichern (`rallye.ghost.<id>`, `GhostStore`), als durchsichtiges `CarModel` abspielen (`Ghost`) | `Ghost`, `GhostLap`, `GhostStore`, `GHOST` |
+| `js/settings.js` | Einstellungen (Lenkhilfe, Geisterauto), gespeichert im Browser (`rallye.settings`) | `Settings`, `SETTINGS` |
 | `js/carSelect.js` | Fahrzeugauswahl in der Garage (← →), gespeichert im Browser | `CarSelection` |
 | `js/menu.js` | Menüpunkte (Pfeiltasten, Enter, Maus) für Hauptmenü, Pause und Ergebnis; Garagen-Kamera mit Maus-Drehung | `MenuList`, `GarageOrbit`, `MENU_ITEMS`, `MENU_HINT`, `GARAGE_VIEW` |
 | `js/game.js` | Zustandsautomat, Spielschleife, Kamera, HUD, Rundenwertung | `Game` |
@@ -72,7 +73,7 @@ Anleitung für KI-Agenten (und Menschen), die an **Rallye 3D** mitarbeiten. Lies
 1. Eintrag in `CARS` (`js/cars.js`) mit allen Werten wie bei den vorhandenen Autos, Vorbild und Zielwerte als Kommentar.
 2. Karosserie als eigene Datei `js/body<Name>.js`, die sich in `CAR_BODIES` einträgt (`build(shell, spec)` liefert Kamerapunkte, Räder und den Innenraum). In `index.html` nach `carModel.js` laden. Fertige 3D-Modelle (Lizenz prüfen!) werden mit einem Blender-Skript in `tools/` in eine Datendatei `js/model<Name>Data.js` umgewandelt (siehe `tools/convert_*.py`, gemeinsame Helfer in `tools/model_export.py`): ein Rad als eigenes Teil, Logos aus Geometrie und Textur entfernen, Dreieckszahl reduzieren (Richtwert unter 100 000). Die Karosserie-Datei ruft dann nur `buildModelBody` mit Farben und Kamerapunkten auf. Quelle, Urheber und Lizenz in die README.
 3. Fahrphysik prüfen: 0–100 km/h, Höchstgeschwindigkeit, Lenkimpuls bei hohem Tempo, Lastwechsel in der Kurve, Stillstand.
-4. Rekorde werden pro Auto gespeichert (`rallye.records` → `{ <id>: { bestLap, bestRace } }`).
+4. Rekorde werden pro Auto gespeichert (`rallye.records` → `{ <id>: { bestLap, bestRace } }`), ebenso der Geist der Bestrunde (`rallye.ghost.<id>`). Der Geist gehört zur Strecke: Ändern sich ihre Stützpunkte, wird er verworfen (`Ghost.trackSignature`).
 
 ### Spielzustände (`game.js`)
 

@@ -165,11 +165,11 @@ _Umgesetzt: „Einstellungen“ im Haupt- und Pausemenü mit dem Schalter „Len
 - [x] 🔴 Cockpit-Ansicht (First Person), umschaltbar mit C
 - [x] 🔴 Realistische Fahrphysik nach den Daten des S1 E2, Lackierung in Weiß, Gelb und Grau
 - [ ] 🟡 Manuelles Schalten als Option (z. B. Q/E), Ganganzeige ist schon vorhanden
-- [ ] 🔴 Geisterauto der eigenen Bestrunde
+- [x] 🔴 Geisterauto der eigenen Bestrunde – _umgesetzt in `js/ghost.js`: durchsichtiges Auto der schnellsten Runde je Auto (auch auf der Minikarte), gespeichert im Browser, in den Einstellungen abschaltbar; mit Testskript geprüft, im Browser noch anzuspielen_
 - [ ] 🔴 Steuerung mit Gamepad
 - [ ] 🟡 Steuerung per Touch auf Handy und Tablet
 - [ ] 🟡 Beifahrer-Ansagen der nächsten Kurve („Links 3, über Kuppe“)
-- [~] 🟢 Einstellungsmenü (Rundenzahl, Lautstärke, Grafikqualität) – _begonnen: „Einstellungen“ im Haupt- und Pausemenü mit der Lenkhilfe (`js/settings.js`); Rundenzahl, Lautstärke und Grafikqualität fehlen noch_
+- [~] 🟢 Einstellungsmenü (Rundenzahl, Lautstärke, Grafikqualität) – _begonnen: „Einstellungen“ im Haupt- und Pausemenü mit Lenkhilfe und Geisterauto (`js/settings.js`); Rundenzahl, Lautstärke und Grafikqualität fehlen noch_
 
 ### v0.3 – Mehr Inhalte
 - [ ] 🟡 Weitere Strecken und ein Menü zur Streckenwahl

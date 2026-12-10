@@ -50,6 +50,8 @@ class Game {
 
     this.carModel = new CarModel(this.car.spec);
     this.scene.add(this.carModel.root);
+    this.ghost = new Ghost(this.scene, this.track, this.car.spec);
+    this.applySettings();
     this.dust = new Dust();
     this.scene.add(this.dust.points);
     this.skids = new SkidMarks();
@@ -211,6 +213,7 @@ class Game {
   /** Einstellungen auf das aktuelle Auto übertragen. */
   applySettings() {
     this.car.steerAssist = this.settings.get('steerAssist');
+    if (this.ghost) this.ghost.enabled = this.settings.get('ghost');
   }
 
   /** Anderes Auto wählen (nur in der Garage). */
@@ -222,6 +225,7 @@ class Game {
     this.applySettings();
     this.carModel = new CarModel(spec);
     this.scene.add(this.carModel.root);
+    this.ghost.setCar(spec);
     this.resetRace();
     this.selection.render(true, this.carRecords);
   }
@@ -250,6 +254,7 @@ class Game {
     this.skids.clear();
     this.world.markerPosts.reset();
     this.world.scenery.reset();
+    this.ghost.startLap();
     this.prevWheels = null;
   }
 
@@ -476,6 +481,7 @@ class Game {
     this.world.markerPosts.update(dt, this.car);
 
     if (racing) {
+      this.ghost.record(this.raceTime - this.lapStart, this.car);
       this.updateProgress(this.track.nearest(this.car.x, this.car.y));
       this.updateWrongWay(dt, near.index);
     }
@@ -499,6 +505,7 @@ class Game {
       }
     } else if (onTrack && ahead(0) < 20) {
       const lapTime = this.raceTime - this.lapStart;
+      this.ghost.finishLap(lapTime, this.car);
       this.lapTimes.push(lapTime);
       this.lapStart = this.raceTime;
       this.nextCheckpoint = 0;
@@ -731,6 +738,8 @@ class Game {
     this.carModel.setCockpitView(cockpit);
     this.carModel.update(this.car, this.state === 'paused' ? 0 : dt);
     this.world.scenery.update(this.state === 'paused' ? 0 : dt, this.car);
+    const ghostVisible = this.state === 'countdown' || this.state === 'racing' || this.state === 'paused';
+    this.ghost.update(this.raceTime - this.lapStart, ghostVisible, this.car, this.state === 'paused' ? 0 : dt);
     this.updateCamera(this.state === 'paused' ? 0 : dt);
     this.world.followSun(this.car.x, this.car.y, this.car.z);
     this.dust.setScale(this.renderer.domElement.height, this.camera.fov);
@@ -755,6 +764,8 @@ class Game {
       ctx.arc(8 + cp.x * mm.scale, 8 + cp.y * mm.scale, 6, 0, Math.PI * 2);
       ctx.stroke();
     }
+
+    this.ghost.drawMinimap(ctx, mm, 8, 8);
 
     // Auto als Pfeil in Fahrtrichtung
     ctx.save();

@@ -29,7 +29,7 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 | ← → (in der Garage) | Auto wählen                  |
 | Maus ziehen (in der Garage) | Um das Auto drehen     |
 | Esc / Enter (in der Garage) | Zurück ins Hauptmenü   |
-| ← → / Enter (in den Einstellungen) | Lenkhilfe an/aus |
+| ← → / Enter (in den Einstellungen) | Lenkhilfe bzw. Geisterauto an/aus |
 
 ## Features
 
@@ -38,7 +38,8 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 - Leitpfosten, die beim Anfahren umfliegen
 - Zuschauer an Start, Checkpoints und engen Kurven, die beim Vorbeifahren jubeln; einzelne stehen auf der Piste und springen vor dem Auto hinter das Absperrband; Richtungstafeln, Strohballen, Pavillons, Felsen und Büsche
 - Rallyeauto mit lenkenden, drehenden Rädern, das in Kurven wankt und beim Bremsen nickt
-- Startmenü mit „Fahren“, „Garage“ und „Einstellungen“ (Lenkhilfe an/aus: mit Lenkhilfe lenkt das Auto beim Driften von selbst gegen, ohne fängt man Drifts selbst ab); Pausemenü mit Weiterfahren, Neustart, Einstellungen und Rückkehr ins Hauptmenü
+- Geisterauto: Ein durchsichtiges Auto fährt die eigene Bestrunde mit dem gewählten Auto nach (auch auf der Minikarte); jede schnellere Runde ersetzt es. Abschaltbar in den Einstellungen
+- Startmenü mit „Fahren“, „Garage“ und „Einstellungen“ (Lenkhilfe und Geisterauto an/aus; mit Lenkhilfe lenkt das Auto beim Driften von selbst gegen, ohne fängt man Drifts selbst ab); Pausemenü mit Weiterfahren, Neustart, Einstellungen und Rückkehr ins Hauptmenü
 - Zwei Autos zur Wahl (in der Garage mit ← →, das Auto lässt sich mit der Maus von allen Seiten ansehen): ein Gruppe-B-Allradler nach dem Vorbild des S1 E2 und ein kompakter Fronttriebler nach dem Vorbild des Corsa B GSi mit Rallyefahrwerk
 - Realistische Fahrphysik mit vier Rädern, Federung und Reifenschlupf (siehe unten)
 - Lackierung in Weiß, Gelb und Grau
@@ -132,7 +133,8 @@ js/bodyGroupB.js    Gruppe B: Farben, Startnummer, Kamerapunkte
 js/bodyCompact.js   Kompaktwagen: Farben, Kennzeichen, Startnummer, Kamerapunkte
 js/model*Data.js    3D-Modelle als Daten (erzeugt von tools/convert_*.py)
 js/carSelect.js     Fahrzeugauswahl in der Garage
-js/settings.js      Einstellungen (Lenkhilfe)
+js/settings.js      Einstellungen (Lenkhilfe, Geisterauto)
+js/ghost.js         Geisterauto der Bestrunde (Aufzeichnung, Speicher, Wiedergabe)
 js/menu.js          Menüpunkte (Hauptmenü, Pause, Ergebnis) und Kamera der Garage
 js/world.js         3D-Szenerie: Licht, Boden, Piste, Tore, Bäume, Berge
 js/effects.js       Staubpartikel und Reifenspuren
