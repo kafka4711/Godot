@@ -332,52 +332,7 @@ class World {
   // ---------------------------------------------------------------- Bäume & Berge
 
   addTrees() {
-    const trees = this.track.trees;
-    const trunkGeo = new THREE.CylinderGeometry(0.18, 0.25, 1, 6);
-    trunkGeo.translate(0, 0.5, 0);
-    const crownGeo = new THREE.ConeGeometry(1, 1, 8);
-    crownGeo.translate(0, 0.5, 0);
-
-    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x5a3d22 }), trees.length);
-    const crownsLow = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length);
-    const crownsHigh = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length);
-
-    const d = new THREE.Object3D();
-    const col = new THREE.Color();
-    trees.forEach((t, i) => {
-      const h = t.r * 4.2;
-      const ground = this.terrain.heightAt(t.x, t.y);
-      // Stamm reicht je nach Hangneigung tiefer in den Boden (am Hang kein Schweben)
-      const gr = this.terrain.gradientAt(t.x, t.y);
-      const sink = 1 + Math.hypot(gr.x, gr.y) * t.r * 1.3 * 0.25;
-      d.position.set(t.x, ground - sink, t.y);
-      d.rotation.set(0, t.rot, 0);
-      d.scale.set(t.r * 1.3, h * 0.35 + sink, t.r * 1.3);
-      d.updateMatrix();
-      trunks.setMatrixAt(i, d.matrix);
-
-      d.position.set(t.x, ground + h * 0.22, t.y);
-      d.scale.set(t.r * 1.25, h * 0.55, t.r * 1.25);
-      d.updateMatrix();
-      crownsLow.setMatrixAt(i, d.matrix);
-
-      d.position.set(t.x, ground + h * 0.5, t.y);
-      d.scale.set(t.r * 0.9, h * 0.5, t.r * 0.9);
-      d.updateMatrix();
-      crownsHigh.setMatrixAt(i, d.matrix);
-
-      const g = 0.32 + t.shade * 0.18;
-      col.setRGB(g * 0.35, g, g * 0.35);
-      crownsLow.setColorAt(i, col);
-      col.setRGB(g * 0.45, g * 1.15, g * 0.4);
-      crownsHigh.setColorAt(i, col);
-    });
-
-    for (const mesh of [trunks, crownsLow, crownsHigh]) {
-      mesh.castShadow = true;
-      mesh.frustumCulled = false;
-      this.scene.add(mesh);
-    }
+    Forest.add(this.scene, this.track, this.terrain);
   }
 
   addMountains() {
