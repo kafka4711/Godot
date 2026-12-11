@@ -194,7 +194,7 @@ func dress_circuit(track, feedback = Callable()):
 	course = track
 	var original = get_parent()
 	preload("res://landscape/spectators.gd").dress(original)
-	# Die nummerierten Einzelkegel stammen aus World.addMountains im Browserexport.
+	# Die Bergkette ersetzt die nummerierten Einzelkegel der gepackten Strecke.
 	for i in range(172,239):
 		var cone = original.get_node_or_null("Teil%d" % i)
 		if cone is MeshInstance3D and cone.mesh.surface_get_array_len(0) == 31: cone.hide()

@@ -84,12 +84,8 @@ func simulate_step():
 	previous_pose = current_pose
 	driver.drive()
 	var car = driver.car
-	var forward = Vector3(cos(car.heading),0,sin(car.heading))
-	var side = forward.cross(Vector3.UP)
-	forward.y = driver.slope.dot(Vector2(forward.x,forward.z))
-	side.y = driver.slope.dot(Vector2(side.x,side.z))
-	var basis = Basis(forward.normalized(),side.cross(forward).normalized(),side.normalized()).orthonormalized()
-	current_pose = Transform3D(basis,road.vertex_at(car.x/S,car.y/S,0.14))
+	var basis = Basis.from_euler(Vector3(car.body_roll,-car.heading,car.body_pitch))
+	current_pose = Transform3D(basis,Vector3(car.x,car.z,car.y)+Vector3.UP*(0.14*S))
 	for i in 4:
 		wheel_angles[i] = fposmod(wheel_angles[i]-car.wheel_omega[i]*Driver.STEP,TAU)
 	simulation_time += Driver.STEP
@@ -107,9 +103,9 @@ func advance(dt):
 	clock = simulation_time-Driver.STEP+remaining
 	hero.transform = previous_pose.interpolate_with(current_pose,blend)
 	var car = driver.car
-	$GruppeB/Body.rotation = Vector3(car.body_roll,0,car.body_pitch)*1.6
 	for i in 4:
 		wheels[i].rotation.z = wheel_angles[i]+car.wheel_omega[i]*(Driver.STEP-remaining)
+		pivots[i].position.y = car.spec.wheelRadius+car.travel[i]*S
 		pivots[i].rotation.y = -car.steer_wheel[i]
 	if steering: steering.rotation.x = car.steer_angle*car.spec.steeringRatio
 	update_dust()

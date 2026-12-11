@@ -24,7 +24,7 @@ func _init(description):
 	road_uv = unpack(source.road_uv).to_vector2_array()
 	var line = scale_up*unpack(source.line).to_vector3_array()
 	for p in line: points.append(Vector2(p.x,p.z))
-	data = {"cars":DATA.data.cars,"views":DATA.data.views,"surfaces":DATA.data.surfaces,
+	data = {"views":DATA.data.views,"surfaces":DATA.data.surfaces,
 		"width":meta.extent[0]*SCALE,"height":meta.extent[1]*SCALE,"roadWidth":meta.road_width*SCALE,
 		"vergeWidth":1.25*SCALE,"grid":[0,0,0,0,2*SCALE],"asphalt":[],"checkpoints":[]}
 	data.asphalt.resize(points.size())
@@ -58,7 +58,7 @@ func index_bounds(table, lo, hi, index):
 			if not table.has(cell): table[cell] = []
 			table[cell].append(index)
 
-func height_at(x,z):
+func ground_at(x,z):
 	x = clampf(x,0.1,data.width-0.1)
 	z = clampf(z,0.1,data.height-0.1)
 	var cell = Vector2i(floori(x/CELL),floori(z/CELL))
@@ -70,8 +70,9 @@ func height_at(x,z):
 		if absf(det) < 0.00001: continue
 		var u = ((x-a.x)*c.z-(z-a.z)*c.x)/det
 		var v = (b.x*(z-a.z)-b.z*(x-a.x))/det
-		if u >= -0.0001 and v >= -0.0001 and u+v <= 1.0001: return a.y+b.y*u+c.y*v
-	return meta.start_m*SCALE
+		if u >= -0.0001 and v >= -0.0001 and u+v <= 1.0001:
+			return Vector3((b.y*c.z-b.z*c.y)/det,a.y+b.y*u+c.y*v,(b.x*c.y-b.y*c.x)/det)
+	return Vector3(0,meta.start_m*SCALE,0)
 
 func direction(index):
 	var i = clampi(index,0,points.size()-2)
@@ -94,6 +95,10 @@ func nearest(x,z):
 			best = d
 			progress = i+clampf(t,0,1)
 	return Vector2(progress,sqrt(best))
+
+func surface_at_wheel(pos):
+	if not road_cells.has(Vector2i((pos/CELL).floor())): return data.surfaces.grass
+	return surface(nearest(pos.x,pos.y))
 
 func crosses_gate(before, after, index):
 	var forward = Vector2.from_angle(direction(index))

@@ -14,8 +14,8 @@ func count():
 
 func add(t, car):
 	data.append_array(PackedInt32Array([roundi(t*1000), roundi(car.x), roundi(car.y), roundi(car.z),
-		roundi(car.heading*1000), roundi(car.ground_pitch*1000), roundi(car.ground_roll*1000),
-		roundi(car.steer_angle*1000), roundi(car.body_roll*1000), roundi(car.body_pitch*1000)]))
+		roundi(car.heading*1000), roundi(car.body_pitch*1000), roundi(car.body_roll*1000),
+		roundi(car.steer_angle*1000), 0, 0]))
 
 ## Zustand zur Rundenzeit t (Sekunden) in out schreiben, zwischen zwei Punkten
 ## überblendet. Gibt false zurück, wenn die Runde schon zu Ende ist.

@@ -169,7 +169,7 @@ func select_car(id):
 		views[key] = Vector3(v[0],v[1],v[2])
 
 func configure_physics(id):
-	car = Car.new(Setup.build(course.data.cars[id],save_data.get_value("abstimmung",id,{})))
+	car = Car.new(Setup.build(Car.VEHICLES.data[id],save_data.get_value("abstimmung",id,{})))
 	car.steer_assist = options.value("assist")
 	car.manual = options.value("manual")
 
@@ -216,8 +216,7 @@ func preview_track(action):
 
 func place_car(index):
 	car.reset(course.points[index],course.direction(index))
-	car.z = course.height_at(car.x,car.y)
-	course.align_car(car)
+	car.sample_road(course,0.0)
 	cam_heading = car.heading
 	snap = true
 	$Effects.prior.clear()
@@ -256,7 +255,7 @@ func main_menu(selected = 0):
 		menu_film = MenuFilm.instantiate()
 		menu_film.position = Vector3(-26000,0,-26000)
 		add_child(menu_film)
-		menu_film.build($Track,course.data.cars.groupB,course.data.surfaces,$WorldEnvironment.environment)
+		menu_film.build($Track,Car.VEHICLES.data.groupB,course.data.surfaces,$WorldEnvironment.environment)
 	menu_film.show()
 	$Sun.hide()
 	menu_film.lens.make_current()
@@ -506,15 +505,13 @@ func _physics_process(dt):
 	controls.read(inputs,racing)
 	var before = Vector2(car.x,car.y)
 	var near = course.nearest(car.x,car.y)
+	if racing: car.drive_on(course,dt,inputs,course.collide)
 	surface = course.data.surfaces.air if car.airborne else course.surface(near)
-	var slope = Vector2.ZERO if car.airborne else course.gradient(car.x,car.y)
-	car.update(dt,inputs,surface,slope,course.collide)
-	var impact = course.vertical(car,dt)
-	landing_shake = maxf(landing_shake*exp(-6*dt),clampf(impact/150,0,1.5))
+	landing_shake = maxf(landing_shake*exp(-6*dt),clampf(car.landing_speed*Car.SCALE/150,0,1.5))
 	if not course.open_stage:
 		scenery.update_posts(dt,car)
 		scenery.update_people(dt,car)
-	$Effects.update(dt,car,course,surface,inputs.handbrake)
+	$Effects.update(dt,car,inputs.handbrake)
 	pose(dt)
 	if racing:
 		ghost.record(elapsed-lap_start,car)

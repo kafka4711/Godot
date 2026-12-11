@@ -19,7 +19,7 @@ func _init(owner_game):
 	ui = game.ui
 
 func base():
-	return game.course.data.cars[game.car.spec.id]
+	return game.car.VEHICLES.data[game.car.spec.id]
 
 func close():
 	page = ""

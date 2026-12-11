@@ -37,7 +37,7 @@ func dynamics(base):
 	stock.update_loads()
 	check(tuned.wheel_load[1] > stock.wheel_load[1] and tuned.wheel_load[3] > stock.wheel_load[3],
 		"Härtere Vorderfedern und hinterer Stabilisator ändern Radlasten")
-	check(tuned.roll_damping > stock.roll_damping and tuned.pitch_damping > stock.pitch_damping,
+	check(tuned.damping[0] > stock.damping[0] and tuned.damping[2] > stock.damping[2],
 		"Dämpfungsmaß und Federrate bestimmen Nick- und Wankdämpfung")
 	var input = {"steer":0,"gas":0,"brake":1,"handbrake":false}
 	for c in [tuned,stock]:
@@ -71,7 +71,7 @@ func run():
 	# Der Headless-Treiber speichert keine Lichtproben im RenderingServer.
 	if DisplayServer.get_name() != "headless":
 		check(not gi.light_data.get("probe_data").points.is_empty(),"Lichtproben für das Fahrzeug geladen")
-	var base = game.course.data.cars.groupB
+	var base = Car.VEHICLES.data.groupB
 	check(game.workshop.is_visible_in_tree() and not game.get_node("Track").visible and game.camera.environment == game.workshop.environment,"Werkstatt, Fahrzeug und Innenbeleuchtung aktiv")
 	game.handle_key(KEY_DOWN)
 	game.handle_key(KEY_ENTER)
@@ -96,7 +96,7 @@ func run():
 	game.handle_key(KEY_ESCAPE)
 	check(game.car.spec.springFront == base.springFront+4000,"Verwerfen erhält die bisherige Abstimmung")
 	game.menu_action("switch")
-	check(game.car.spec.id == "compact" and game.car.spec.springFront == game.course.data.cars.compact.springFront,"Getrennte Abstimmung je Fahrzeug")
+	check(game.car.spec.id == "compact" and game.car.spec.springFront == Car.VEHICLES.data.compact.springFront,"Getrennte Abstimmung je Fahrzeug")
 	game.menu_action("setup")
 	game.menu_action("drive_setup")
 	check(game.ui.buttons.size() == 4,"Fronttriebler zeigt nur die angetriebene Vorderachse an")
@@ -122,7 +122,7 @@ func run():
 	check(game.state == "countdown" and not bench.running and game.get_node("Track").visible and not game.workshop.visible and not game.camera.environment and game.car.rpm == base.idleRpm,"Rennstart beendet die Messung und stellt Strecke und Fahrzeug wieder her")
 	dynamics(base)
 	for id in ["compact","groupB"]:
-		var car_base = game.course.data.cars[id]
+		var car_base = Car.VEHICLES.data[id]
 		var factory = Dyno.new()
 		var repeat = Dyno.new()
 		var short_axle = Dyno.new()

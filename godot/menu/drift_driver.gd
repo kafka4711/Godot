@@ -13,7 +13,6 @@ var surfaces: Dictionary
 var car
 var progress = 0.0
 var slip_angle = 0.0
-var slope = Vector2.ZERO
 var inputs = {"steer":0.0,"gas":0.0,"brake":0.0,"handbrake":false}
 var handbrake_left = 0.0
 var entry_armed = true
@@ -25,6 +24,21 @@ func _init(track, spec, ground):
 	var start = road.center(0)
 	var direction = road.direction(0)
 	car.reset(Vector2(start.x,start.z)*S,atan2(direction.z,direction.x))
+
+	car.sample_road(self,0.0)
+
+func ground_at(x,y):
+	x /= S
+	y /= S
+	return Vector3(road.elevation(x+0.5,y)-road.elevation(x-0.5,y),
+		road.elevation(x,y)*S,road.elevation(x,y+0.5)-road.elevation(x,y-0.5))
+
+func surface_at_wheel(pos):
+	var p = Vector3(pos.x/S,0,pos.y/S)
+	var center = road.route.get_closest_point(p)
+	var distance = Vector2(p.x-center.x,p.z-center.z).length()
+	if distance < road.ROAD_EDGE: return surfaces.road
+	return surfaces.verge if distance < road.VERGE_EDGE else surfaces.grass
 
 func curvature(distance):
 	var before = road.direction(distance-3)
@@ -50,12 +64,7 @@ func drive():
 	var demand = corner_speed()-speed
 	inputs.brake = clampf((-demand-0.18)*0.45,0,1)
 	inputs.gas = 0.0 if inputs.handbrake or inputs.brake > 0 else clampf(0.14+demand*0.48,0,1)
-	var center = road.center(progress)
-	var distance = position.distance_to(Vector2(center.x,center.z))
-	var surface = surfaces.road if distance < road.ROAD_EDGE else (surfaces.verge if distance < road.VERGE_EDGE else surfaces.grass)
-	slope = Vector2(road.elevation(position.x+0.5,position.y)-road.elevation(position.x-0.5,position.y),
-		road.elevation(position.x,position.y+0.5)-road.elevation(position.x,position.y-0.5))
-	car.update(STEP,inputs,surface,slope)
+	car.drive_on(self,STEP,inputs)
 	progress = road.route.get_closest_offset(Vector3(car.x,0,car.y)/S)
 	slip_angle = atan2(car.lateral_speed,maxf(car.forward_speed,0.1))
 
