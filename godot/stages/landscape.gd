@@ -1,4 +1,5 @@
 extends Node3D
+const Woods = preload("res://landscape/woodland.gd")
 const Ground = preload("res://stages/ground.gdshader")
 const S = 10.5
 var course
@@ -21,20 +22,17 @@ func setup(stage, original, feedback = Callable()):
 	ground(original)
 	var ridge = preload("res://landscape/ridges.gd").stage(course)
 	if ridge: add_child(ridge)
-	# Je ein Stamm-/Kronenpaar aus den prozeduralen Fichten und Birken des Rundkurses.
-	for pair in [["pine","Teil30","Teil31"],["birch","Teil32","Teil33"]]:
-		meshes[pair[0]+"_wood"] = original.get_node(pair[1]).multimesh.mesh
-		meshes[pair[0]+"_crown"] = original.get_node(pair[2]).multimesh.mesh
-	make_habitat_meshes()
+	make_habitat_meshes(original)
 	for style in [["post","e9e3cb"],["red","b44f38"],["dark","263634"],["steel","dadbce"]]:
 		meshes[style[0]] = BoxMesh.new()
 		meshes[style[0]].material = material(style[1])
 	await populate()
 	await roadside_cover()
 	if stage.meta.biome == "alpine":
-		await forest_stands()
+		await Woods.stands(self)
 		await talus_fields()
 	else: await steppe_meadows()
+	await Woods.meadow(self)
 	gate(0,"START")
 	gate(course.points.size()-1,"ZIEL")
 	for landmark in stage.meta.landmarks:
@@ -86,28 +84,48 @@ func ground(original):
 
 func part(key, pos, dimensions, rot = Basis.IDENTITY):
 	# Räumlich gebündelt, damit entfernte Baumgruppen ausgeblendet werden können.
-	var cell_width = 56*S if key in ["grass","herbs","shrub"] else 160*S
+	var cell_width = Woods.CELL*S if key in Woods.Canopy.FORMS or key == "blades" else (56*S if key in ["grass","herbs","shrub"] else 160*S)
 	var cell = Vector2i(floori(pos.x/cell_width),floori(pos.z/cell_width))
 	if not batches.has(cell): batches[cell] = {}
 	if not batches[cell].has(key): batches[cell][key] = []
 	batches[cell][key].append(Transform3D(rot.scaled_local(dimensions*S),pos))
 
+func instance_batch(mesh, pieces):
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = pieces.size()
+	for i in pieces.size(): mm.set_instance_transform(i,pieces[i])
+	var node = MultiMeshInstance3D.new()
+	node.multimesh = mm
+	return node
+
 func flush():
 	for cell in batches:
 		for key in batches[cell]:
 			var pieces = batches[cell][key]
-			var mm = MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = meshes[key]
-			mm.instance_count = pieces.size()
-			for i in pieces.size(): mm.set_instance_transform(i,pieces[i])
-			var node = MultiMeshInstance3D.new()
-			node.multimesh = mm
-			if key in ["grass","herbs"]:
+			var node = instance_batch(meshes[key],pieces)
+			if key in Woods.Canopy.FORMS:
+				# Identische Zellgrenzen halten Nah- und Fernwechsel synchron.
+				var bounds = AABB(pieces[0].origin,Vector3.ZERO)
+				for placement in pieces: bounds = bounds.expand(placement.origin)
+				bounds = bounds.grow(22*S)
+				node.custom_aabb = bounds
+				node.visibility_range_end = Woods.DETAIL_END*S
+				var far_node = instance_batch(meshes[key+"_fern"],pieces)
+				far_node.custom_aabb = bounds
+				far_node.visibility_range_begin = Woods.DETAIL_END*S
+				far_node.visibility_range_end = Woods.FAR_END*S
+				far_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(far_node)
+			elif key == "blades":
+				node.visibility_range_end = 48*S
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif key in ["grass","herbs"]:
 				node.visibility_range_end = 110*S
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif key == "shrub": node.visibility_range_end = 210*S
-			elif key == "distant_fir":
+			elif key.ends_with("_fern"):
 				node.visibility_range_end = 1150*S
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif key not in ["steel","dark"]: node.visibility_range_end = 720*S
@@ -130,11 +148,9 @@ func populate():
 			var pos = ground_pos(p)
 			var rot = Basis(Vector3.UP,rng.randf()*TAU)
 			if (alpine and pos.y/S < 3500+rng.randf_range(-80,100)) or (not alpine and rng.randf()<0.035):
-				var key = "pine" if alpine else "birch"
+				var key = "fichte" if alpine else "birke"
 				var h = rng.randf_range(6,16) if alpine else rng.randf_range(3,7)
-				part(key+"_wood",pos,Vector3.ONE*h,rot)
-				part(key+"_crown",pos,Vector3.ONE*h,rot)
-				course.add_obstacle(Vector3(p.x,p.y,h*0.04*S))
+				Woods.plant(self,key,pos,Vector3.ONE*h,rot.get_euler().y)
 			else:
 				var rock = alpine or rng.randf()<0.12
 				var w = rng.randf_range(0.7,3.8) if rock else rng.randf_range(0.6,1.9)
@@ -146,7 +162,8 @@ func populate():
 				part("post",pos+Vector3.UP*0.49*S,Vector3(0.12,0.98,0.12))
 				part("red",pos+Vector3.UP*0.83*S,Vector3(0.127,0.16,0.127))
 
-func make_habitat_meshes():
+func make_habitat_meshes(original):
+	meshes.merge(Woods.shapes(original))
 	var flora = preload("res://landscape/flora.gd")
 	var shapes = RandomNumberGenerator.new()
 	shapes.seed = 1328
@@ -160,7 +177,6 @@ func make_habitat_meshes():
 	meshes.grass = flora.plant(0,leaves)
 	meshes.herbs = flora.plant(1,leaves)
 	meshes.shrub = flora.plant(2,leaves)
-	meshes.distant_fir = flora.distant_fir(shapes)
 
 func dress_circuit(track, feedback = Callable()):
 	loading_feedback = feedback
@@ -173,7 +189,16 @@ func dress_circuit(track, feedback = Callable()):
 		if cone is MeshInstance3D and cone.mesh.surface_get_array_len(0) == 31: cone.hide()
 	add_child(preload("res://landscape/ridges.gd").circuit(course))
 	rng.seed = 70244
-	make_habitat_meshes()
+	make_habitat_meshes(original)
+	# Die exportierten Baumgruppen werden durch dieselben Stammstandorte und ihren Nachwuchs ersetzt.
+	for i in range(30,172): original.get_node("Teil%d" % i).hide()
+	for i in int(course.data.treeCount):
+		var tree = course.data.colliders[i]
+		var height = tree[2]/(0.019*S)
+		var kind = Woods.Canopy.FORMS[rng.randi_range(0,2)]
+		Woods.plant(self,kind,ground_pos(Vector2(tree[0],tree[1])),Vector3.ONE*height,rng.randf()*TAU,false)
+	await Woods.stands(self)
+	await Woods.meadow(self)
 	await roadside_cover()
 	flush()
 	loading_feedback = Callable()
@@ -204,25 +229,6 @@ func roadside_cover():
 				elif j == 0 and rng.randf() < 0.53:
 					key = "shrub"
 				part(key,ground_pos(foot),dim*size_m,Basis(Vector3.UP,az))
-
-func forest_stands():
-	for i in range(0,course.points.size()-1,9):
-		if loading_feedback.is_valid(): await report_build("Bergwald",i)
-		var center = course.points[i]
-		var side = Vector2.from_angle(course.direction(i)).orthogonal()
-		for sign_side in [-1,1]:
-			var cluster = center+sign_side*side*rng.randf_range(62,280)*S
-			if course.height_at(cluster.x,cluster.y) > 3540*S: continue
-			for j in 17:
-				var p = cluster+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0,42)*S
-				var cell = Vector2i(floori(p.x/course.CELL),floori(p.y/course.CELL))
-				if course.road_cells.has(cell) and course.nearest(p.x,p.y).y < 30*S: continue
-				var ground_point = ground_pos(p)
-				var limit = clampf((3550-ground_point.y/S)/200,0,1)
-				if limit < 0.1: continue
-				var h = rng.randf_range(7,19)*limit
-				part("distant_fir",ground_point,Vector3.ONE*h,Basis(Vector3.UP,rng.randf()*TAU))
-				course.add_obstacle(Vector3(p.x,p.y,0.034*h*S))
 
 func talus_fields():
 	var width = course.meta.road_width
