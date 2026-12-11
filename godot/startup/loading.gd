@@ -18,6 +18,8 @@ var display
 @onready var retry: Button = $Background/Feedback/Retry
 
 func _ready():
+	var self_test = OS.get_cmdline_user_args().has("--release-test")
+	if self_test: save_path = OS.get_temp_dir().path_join("rallye-test-%d.cfg" % OS.get_process_id())
 	save_data.load(save_path)
 	display = WindowDisplay.new(get_window(),save_data,save_path)
 	retry.pressed.connect(get_tree().reload_current_scene)
@@ -49,6 +51,7 @@ func _ready():
 	await show_step("Hauptmenü bereit",5)
 	game.process_mode = Node.PROCESS_MODE_INHERIT
 	get_tree().current_scene = game
+	if self_test: await preload("res://release/check_export.gd").run(game)
 	queue_free()
 
 func _exit_tree():

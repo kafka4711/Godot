@@ -106,7 +106,7 @@ func menu(title, subtitle, entries, detail = "", preferred = 0, garage = false):
 	panel.custom_minimum_size = Vector2(370,0)
 	anchor(panel,0,1 if garage else 0,28,-255 if garage else 28)
 	label(stack,title,34,GOLD)
-	if subtitle: label(stack,subtitle,19)
+	var subtitle_label = label(stack,subtitle,19) if subtitle else null
 	if detail: label(stack,detail,15,LIGHT)
 	for entry in entries:
 		var b = Button.new()
@@ -142,6 +142,7 @@ func menu(title, subtitle, entries, detail = "", preferred = 0, garage = false):
 	panel.reset_size()
 	if garage: fit_garage()
 	panel.reset_size()
+	return subtitle_label
 
 func fit_garage():
 	if not is_node_ready() or panel.anchor_top != 1: return

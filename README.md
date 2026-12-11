@@ -206,3 +206,11 @@ Der letzte Godot-Lauf benötigt einen Grafiktreiber, um die Instanztransformatio
 ## Strecke anpassen
 
 Die Strecke wird in `js/track.js` über `TRACK_DEF.controlPoints` definiert. Die Punkte werden automatisch zu einer geschlossenen, glatten Kurve verbunden – einfach Punkte verschieben oder ergänzen. Piste, Tore, Bäume und Minikarte passen sich automatisch an.
+
+## Desktop-Release und Updates
+
+Die erste Desktop-Version ist 0.1.0. Unter [GitHub Releases](https://github.com/turboturke/rallye-spiel/releases/latest) gibt es ein ZIP für macOS (Intel und Apple Silicon) und eines für Windows x64. Das ZIP vollständig entpacken und die Anwendung in einen beschreibbaren Ordner verschieben. Die macOS-App ist ad hoc signiert. Eine Apple-Notarisierung und eine Windows-Herausgebersignatur liegen für diese Ausgabe nicht vor.
+
+Im Hauptmenü der Desktop-Ausgabe prüft **Nach Updates suchen** auf Wunsch die jüngste stabile GitHub-Release. Bei einer neueren Version zeigt das Spiel **Herunterladen und neu starten** an. Es prüft Paketgröße und SHA-256 gegen die GitHub-Release-Metadaten und bereitet den Austausch neben der laufenden Installation vor. Spielstände, Rekorde und Einstellungen bleiben im bisherigen Benutzerdatenordner. Der reguläre Spielstart und das Rennen funktionieren offline.
+
+Zum Bauen auf einem Mac Godot 4.7.2 mit den Desktop-Exportvorlagen, Go ab 1.24 und die Xcode Command Line Tools installieren. `python3 tools/release/build.py /pfad/zur/ausgabe` exportiert den aktuellen Commit in einem temporären Projekt. Für eine Folgeversion die Versionsnummer in `godot/release/channel.json` erhöhen und beide ZIPs mit ihren generierten Namen als stabile Release unter dem zugehörigen Tag `vMAJOR.MINOR.PATCH` veröffentlichen.

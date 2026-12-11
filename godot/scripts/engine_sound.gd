@@ -9,12 +9,12 @@ const BANKS = {
 const COMPRESSOR = preload("res://audio/compressor.wav")
 const RELIEF = preload("res://audio/relief.wav")
 const PREVIEW_SECONDS = 2.5
-enum View { CHASE, FAR, COCKPIT, HOOD, FILM, BENCH }
+enum View { CHASE, FAR, COCKPIT, HOOD, BENCH }
 # Gesamtpegel, Auspuffanteil, Ansauganteil, obere Grenzfrequenz in Hz.
 const MIX = [
 	Vector4(0.73, 1.0, 0.39, 9800), Vector4(0.49, 1.0, 0.29, 6900),
 	Vector4(0.67, 0.71, 0.68, 2650), Vector4(0.73, 0.71, 0.95, 9000),
-	Vector4(0.29, 0.93, 0.32, 4900), Vector4(0.74, 0.87, 0.75, 9200),
+	Vector4(0.74, 0.87, 0.75, 9200),
 ]
 var muted = false
 var motor_level = 1.0
@@ -181,6 +181,16 @@ func mix_turbo(spec, pedal, boost, shifting, audible, dt):
 	turbo_gain = gain*charge*(0.035+0.19*pedal)
 	turbo.volume_linear = turbo_gain*turbo_level
 	relief.volume_linear = gain*release_level*turbo_level
+
+func silence():
+	sample_time = 0
+	gain = 0
+	turbo_gain = 0
+	charge = 0
+	release_armed = false
+	stop()
+	turbo.stop()
+	relief.stop()
 
 func _exit_tree():
 	stop()
