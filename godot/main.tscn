@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/track.scn" id="2"]
@@ -8,6 +8,8 @@
 
 [ext_resource type="Shader" path="res://landscape/daylight.gdshader" id="6"]
 
+[ext_resource type="Texture3D" path="res://rendering/rallye_vivid.png" id="Vivid"]
+
 [sub_resource type="ShaderMaterial" id="SkyMaterial"]
 shader = ExtResource("6")
 
@@ -15,6 +17,8 @@ shader = ExtResource("6")
 sky_material = SubResource("SkyMaterial")
 
 [sub_resource type="Environment" id="Environment"]
+adjustment_enabled = true
+adjustment_color_correction = ExtResource("Vivid")
 background_mode = 2
 sky = SubResource("Sky")
 ambient_light_source = 2
