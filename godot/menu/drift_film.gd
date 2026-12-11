@@ -1,9 +1,10 @@
 extends Node3D
-## Lokale Filmzeit. Die Fahrspur schließt sich am Ende ohne Kameraschnitt.
+## Die Filmkamera folgt einem eigenständigen Fahrzeug mit lokal verlangsamter Zeit.
 const Car = preload("res://scripts/car.gd")
 const S = Car.SCALE
 @export var dust_material: ShaderMaterial
-const SPEED = 16.5
+const Driver = preload("res://menu/drift_driver.gd")
+const OPENING_SECONDS = 5.12
 const SLOW_MOTION = 0.29
 const PAIRS = 54
 const LIFE = 2.8
@@ -11,29 +12,37 @@ const STEP = LIFE / PAIRS
 @onready var road = $Schieferkehre
 @onready var hero = $GruppeB
 @onready var lens = $Filmkamera
+@onready var steering = hero.find_child("Steering")
 var wheels = []
 var pivots = []
 var clouds = MultiMesh.new()
 var stones = MultiMesh.new()
-var births = PackedInt32Array()
+var births = PackedFloat64Array()
+var strengths = PackedFloat32Array()
 var sources = PackedVector3Array()
 var velocities = PackedVector3Array()
 var variation = PackedColorArray()
 var clock = 0.0
-var spec: Dictionary
+var driver
+var remaining = 0.0
+var simulation_time = 0.0
+var last_emission = -1
+var previous_pose: Transform3D
+var current_pose: Transform3D
+var previous_progress = 0.0
+var wheel_angles = PackedFloat64Array([0,0,0,0])
 
-func build(original, car_spec, daylight):
+func build(original, car_spec, surfaces, daylight):
 	lens.environment = daylight.duplicate()
 	lens.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	lens.environment.tonemap_white = 4.5
 	lens.environment.fog_light_color = Color("#d8c8ae")
 	lens.environment.ambient_light_color = Color("#dce4ef")
-	spec = car_spec
 	road.build(original)
 	for i in 4:
 		wheels.append(hero.find_child("Wheel%d" % i))
 		pivots.append(hero.find_child("Pivot%d" % i))
-	clock = road.route.get_closest_offset(Vector3(29,0,-12))/SPEED
+	driver = Driver.new(road,car_spec,surfaces)
 	var quad = QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.material = dust_material
@@ -44,7 +53,8 @@ func build(original, car_spec, daylight):
 	clouds.instance_count = 2*PAIRS
 	$Staub.multimesh = clouds
 	births.resize(PAIRS)
-	births.fill(-2147483648)
+	births.fill(-LIFE)
+	strengths.resize(2*PAIRS)
 	sources.resize(2*PAIRS)
 	velocities.resize(2*PAIRS)
 	var rng = RandomNumberGenerator.new()
@@ -64,35 +74,47 @@ func build(original, car_spec, daylight):
 	stones.mesh = pebble
 	stones.instance_count = 32
 	$Splitt.multimesh = stones
+	# Die Anfahrt vor dem ersten Bild mit denselben Eingaben und Reifenkräften durchfahren.
+	for i in roundi(OPENING_SECONDS/Driver.STEP):
+		simulate_step()
 	advance(0.0)
 
-func slip_at(s):
-	var before = road.direction(s-3.0)
-	var after = road.direction(s+3.0)
-	var bend = wrapf(atan2(after.z,after.x)-atan2(before.z,before.x),-PI,PI)
-	return clampf(bend*1.65,-0.63,0.63)
-
-func car_pose(s,slip):
-	var path = road.direction(s)
-	var c = road.center(s)+path.cross(Vector3.UP)*slip*1.3
-	var heading = atan2(path.z,path.x)+slip
-	var forward = Vector3(cos(heading),0,sin(heading))
+func simulate_step():
+	previous_progress = driver.progress
+	previous_pose = current_pose
+	driver.drive()
+	var car = driver.car
+	var forward = Vector3(cos(car.heading),0,sin(car.heading))
 	var side = forward.cross(Vector3.UP)
-	forward.y = (road.elevation(c.x+forward.x,c.z+forward.z)-road.elevation(c.x-forward.x,c.z-forward.z))*0.5
-	side.y = (road.elevation(c.x+side.x,c.z+side.z)-road.elevation(c.x-side.x,c.z-side.z))*0.5
+	forward.y = driver.slope.dot(Vector2(forward.x,forward.z))
+	side.y = driver.slope.dot(Vector2(side.x,side.z))
 	var basis = Basis(forward.normalized(),side.cross(forward).normalized(),side.normalized()).orthonormalized()
-	return Transform3D(basis,road.vertex_at(c.x,c.z,0.14))
+	current_pose = Transform3D(basis,road.vertex_at(car.x/S,car.y/S,0.14))
+	for i in 4:
+		wheel_angles[i] = fposmod(wheel_angles[i]-car.wheel_omega[i]*Driver.STEP,TAU)
+	simulation_time += Driver.STEP
+	var tick = floori(simulation_time/STEP)
+	if tick > last_emission:
+		last_emission = tick
+		emit_gravel(tick % PAIRS)
 
 func advance(dt):
-	clock += dt*SLOW_MOTION
-	var s = clock*SPEED
-	var slip = slip_at(s)
-	hero.transform = car_pose(s,slip)
-	$GruppeB/Body.rotation.x = slip*0.055
+	remaining += minf(dt,0.25)*SLOW_MOTION
+	while remaining >= Driver.STEP:
+		simulate_step()
+		remaining -= Driver.STEP
+	var blend = remaining/Driver.STEP
+	clock = simulation_time-Driver.STEP+remaining
+	hero.transform = previous_pose.interpolate_with(current_pose,blend)
+	var car = driver.car
+	$GruppeB/Body.rotation = Vector3(car.body_roll,0,car.body_pitch)*1.6
 	for i in 4:
-		wheels[i].rotation.z = -fmod(s/spec.tireRadius,TAU)
-		if i < 2: pivots[i].rotation.y = slip*0.78
+		wheels[i].rotation.z = wheel_angles[i]+car.wheel_omega[i]*(Driver.STEP-remaining)
+		pivots[i].rotation.y = -car.steer_wheel[i]
+	if steering: steering.rotation.x = car.steer_angle*car.spec.steeringRatio
 	update_dust()
+	var distance = wrapf(driver.progress-previous_progress,-road.length*0.5,road.length*0.5)
+	var s = previous_progress+blend*distance
 	# Dreiviertelansicht von außen. Links vom Wagen bleibt Platz für die Menükarte.
 	var ahead = road.direction(s-1.6)
 	var side = ahead.cross(Vector3.UP)
@@ -107,24 +129,23 @@ func advance(dt):
 	lens.position = eye
 	lens.basis = Basis.looking_at(target-eye)
 
+func emit_gravel(slot):
+	var car = driver.car
+	births[slot] = simulation_time
+	for tire in 2:
+		var i = slot*2+tire
+		var side = -1.0 if tire == 0 else 1.0
+		var noise = variation[i]
+		var wheel = tire+2
+		sources[i] = current_pose * (Vector3(car.wheel_x[wheel],0.24,car.wheel_y[wheel])*S)
+		var sliding = clampf(absf(car.lateral_speed/S)*0.20 + absf(car.wheel_slip[wheel]),0,1)
+		strengths[i] = smoothstep(0,7,car.speed/S)*(0.31+0.69*sliding)
+		velocities[i] = (current_pose.basis.z*(side*(0.85+noise.r)+car.lateral_speed/S*0.32)
+			-current_pose.basis.x*(1.9+noise.g)+Vector3.UP*(0.78+noise.b*1.75))*S
+
 func update_dust():
-	# Feste Emissionsabstände liefern auch beim ersten Menübild eine gefüllte Fahne.
-	var latest = floori(clock/STEP)
 	for slot in PAIRS:
-		var tick = latest-posmod(latest-slot,PAIRS)
-		var age = clock-tick*STEP
-		if births[slot] != tick:
-			births[slot] = tick
-			var distance = tick*STEP*SPEED
-			var slip = slip_at(distance)
-			var pose = car_pose(distance,slip)
-			for tire in 2:
-				var i = slot*2+tire
-				var side = -1.0 if tire == 0 else 1.0
-				var noise = variation[i]
-				sources[i] = pose * Vector3(-spec.cgToRear*S,0.28*S,side*0.5*spec.visualTrack)
-				velocities[i] = (pose.basis.z*(side*(0.85+noise.r)-slip*5.0)
-					-pose.basis.x*(1.9+noise.g)+Vector3.UP*(0.78+noise.b*1.75))*S
+		var age = clampf(clock-births[slot],0,LIFE)
 		for tire in 2:
 			var i = slot*2+tire
 			var t = age/LIFE
@@ -132,11 +153,11 @@ func update_dust():
 			var p = sources[i]+velocities[i]*(1.0-exp(-age))*1.3+Vector3(0.85,0.53,0.24)*S*age
 			var size = (0.68+sqrt(age)*(1.55+noise.r)+age*1.7)*S
 			clouds.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3.ONE*size),p))
-			clouds.set_instance_color(i,Color(1,1,1,0.80*(1.0-t*t)*smoothstep(0.0,0.045,age)))
-			var order = latest-tick
+			clouds.set_instance_color(i,Color(1,1,1,strengths[i]*(1.0-t*t)*smoothstep(0.0,0.045,age)))
+			var order = posmod(last_emission-slot,PAIRS)
 			if order*2+tire < stones.instance_count:
 				var launch = velocities[i]*1.7 + Vector3.UP*(1.5+noise.g)*S
 				var chip = sources[i]+launch*age-Vector3.UP*4.905*S*age*age
-				var radius = (0.035+0.045*noise.b)*S
+				var radius = (0.035+0.045*noise.b)*S*strengths[i]
 				var spin = Basis(Vector3(0.6,0.8,0),age*(8.0+noise.r*6.0))
 				stones.set_instance_transform(order*2+tire,Transform3D(spin.scaled_local(Vector3(1.0,0.6,0.8)*radius),chip))

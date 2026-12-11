@@ -1,6 +1,8 @@
 extends Node3D
 ## Geschlossene Schieferkehre in Metern: Anfahrt, enge Rechtskehre und wellige Rückschleife.
 const S = 10.5
+const ROAD_EDGE = 3.9
+const VERGE_EDGE = 5.3
 const MARKS = [Vector2(-27,-21),Vector2(-4,-24),Vector2(18,-21),Vector2(30,-11),
 	Vector2(29,2),Vector2(15,12),Vector2(4,16),Vector2(-5,28),Vector2(-21,31),
 	Vector2(-35,20),Vector2(-39,2)]
@@ -81,13 +83,13 @@ func build_road(original):
 	var road = ShaderMaterial.new()
 	road.shader = preload("res://stages/ground.gdshader")
 	road.set_shader_parameter("aggregate",original.get_node("Teil8").mesh.surface_get_material(0).albedo_texture)
-	road.set_shader_parameter("half_width",3.9)
+	road.set_shader_parameter("half_width",ROAD_EDGE)
 	var bank = TerrainMaterial.create()
 	bank.set_shader_parameter("woodland",false)
 	bank.set_shader_parameter("verge",true)
-	bank.set_shader_parameter("half_width",3.9)
+	bank.set_shader_parameter("half_width",ROAD_EDGE)
 	var steps = ceili(length/0.8)
-	for offsets in [[-5.3,-3.9],[-3.9,-2.0,0.0,2.0,3.9],[3.9,5.3]]:
+	for offsets in [[-VERGE_EDGE,-ROAD_EDGE],[-ROAD_EDGE,-2.0,0.0,2.0,ROAD_EDGE],[ROAD_EDGE,VERGE_EDGE]]:
 		var width = offsets.size()
 		var vertices = PackedVector3Array()
 		var uv = PackedVector2Array()
