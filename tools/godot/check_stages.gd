@@ -23,21 +23,24 @@ func run():
 	var args = OS.get_cmdline_user_args()
 	if not args.is_empty():
 		if args.size() == 2 and args[0] == "--fahren" and g.catalog.entries.has(args[1]) and args[1] != "circuit":
-			drive(args[1])
+			await drive(args[1])
 		else: check(false,"Erwartet: --fahren <Prüfungs-ID>")
 		cleanup()
 		return
 	g.ui.select(3)
 	g.handle_key(KEY_ENTER)
+	await g.iris.finished
 	g.handle_key(KEY_DOWN)
 	check(g.preview.visible and g.preview.info.id == "maryhill","Vorschau folgt Tastaturauswahl")
 	g.handle_key(KEY_ESCAPE)
+	await g.iris.finished
 	check(g.course.id == "circuit" and not g.preview.visible,"Abbrechen behält Rundkurs bei")
 	var times = {}
 	for stage in ["maryhill","pikes_peak"]:
-		g.menu_action("tracks")
+		await g.menu_action("tracks")
 		g.ui.select(1 if stage == "maryhill" else 2)
 		g.handle_key(KEY_ENTER)
+		await g.iris.finished
 		var c = g.course
 		check(c.id == stage and not g.get_node("Track").visible and g.state == "countdown","Aktiver Start und richtige Geometrie · "+stage)
 		var end = c.points.size()-1
@@ -77,7 +80,7 @@ func run():
 		check(g.state == "finished" and g.laps.size() == 1 and g.next_checkpoint == c.data.checkpoints.size(),"Alle Tore bis ins Ziel · "+stage)
 		check(is_equal_approx(g.record("best_race"),g.elapsed) and g.ghost.best != null,"Prüfungsrekord und Geist gespeichert")
 		g.main_menu()
-		g.menu_action("garage")
+		await g.menu_action("garage")
 		g.main_menu()
 		check(g.landscape.visible and not g.get_node("Track").visible and g.camera.environment == g.stage_environment,"Garage kehrt zur aktiven Landschaft zurück")
 	g.free()
@@ -100,8 +103,8 @@ func cleanup():
 
 ## Langsame Prüffahrt mit echten Lenk-, Gas- und Bremseingaben.
 func drive(id):
-	g.menu_action("tracks")
-	g.menu_action("stage/"+id)
+	await g.menu_action("tracks")
+	await g.menu_action("stage/"+id)
 	var c = g.course
 	var step = 1.0/30
 	var stuck = 0.0

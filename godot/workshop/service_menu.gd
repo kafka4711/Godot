@@ -159,4 +159,4 @@ func key(code):
 			"fields": action("categories")
 			"groups": action("cancel")
 			"dyno": action("garage_home")
-			_: game.main_menu(1)
+			_: game.menu_action("main")

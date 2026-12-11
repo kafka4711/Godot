@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Loader = preload("res://startup/packed_loader.gd")
 const GAME_PATH = "res://main.tscn"
 const START_PACKS = [
 	["res://assets/track.scn", "Streckenmodell laden …"],
@@ -53,32 +54,13 @@ func load_game() -> PackedScene:
 		status.text = START_PACKS[i][1]
 		progress.value = float(i) / START_PACKS.size()
 		await get_tree().process_frame
-		var model = await load_model(START_PACKS[i][0],i)
+		var model = await Loader.fetch(get_tree(),START_PACKS[i][0],model_progress.bind(i))
 		if not model: return null
 		models.append(model)
 	return ResourceLoader.load(GAME_PATH,"PackedScene") as PackedScene
 
-func load_model(path: String, index: int) -> PackedScene:
-	# Im Einzelthread-Webexport werden die Modelle über mehrere Bilder verteilt.
-	if OS.has_feature("web") and not OS.has_feature("threads"):
-		return ResourceLoader.load(path,"PackedScene") as PackedScene
-	if ResourceLoader.load_threaded_request(path,"PackedScene") != OK:
-		return null
-	var measured = []
-	while true:
-		match ResourceLoader.load_threaded_get_status(path,measured):
-			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				if not measured.is_empty():
-					progress.value = maxf(progress.value,(index + float(measured[0])) / START_PACKS.size())
-				await get_tree().process_frame
-			ResourceLoader.THREAD_LOAD_LOADED:
-				return ResourceLoader.load_threaded_get(path) as PackedScene
-			ResourceLoader.THREAD_LOAD_FAILED:
-				ResourceLoader.load_threaded_get(path)
-				return null
-			_:
-				return null
-	return null
+func model_progress(fraction: float, index: int):
+	progress.value = maxf(progress.value,(index+fraction)/START_PACKS.size())
 
 func show_step(caption: String, completed: int):
 	status.text = caption

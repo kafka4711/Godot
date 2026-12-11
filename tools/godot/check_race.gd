@@ -196,20 +196,24 @@ func run():
 	await create_timer(0.15).timeout
 	tap(KEY_DOWN)
 	tap(KEY_ENTER)
+	await game.iris.finished
 	check(game.state == "garage","Garage über Hauptmenü")
 	tap(KEY_RIGHT)
 	check(game.car.spec.id == "compact","Fahrzeugwechsel")
 	tap(KEY_ESCAPE)
+	await game.iris.finished
 	pad_tap(JOY_BUTTON_DPAD_UP)
 	axis(JOY_AXIS_LEFT_Y,1.0)
 	axis(JOY_AXIS_LEFT_Y,0.0)
 	var stick_menu = game.ui.selected == 1
 	pad_tap(JOY_BUTTON_A)
+	await game.iris.finished
 	var pad_garage = game.state == "garage"
 	pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	var pad_car = game.car.spec.id == "compact"
 	pad_tap(JOY_BUTTON_B)
+	await game.iris.finished
 	check(stick_menu and pad_garage and pad_car and game.state == "menu","Gamepad im Menü: Kreuz, Stick, ✕ und ○")
 	game.start_race()
 	tap(KEY_P)
