@@ -586,9 +586,20 @@ func pose(dt):
 	bodywork.update(car.damage)
 
 func _process(dt):
-	if iris.switching: return
 	var testing = state == "garage" and service.bench.running
-	$Sound.synthesize(service.bench.motor if testing else car,testing or state in ["countdown","racing","finished"],dt)
+	var film = state == "menu" and menu_film != null
+	var source = car
+	var view = camera_mode
+	if testing:
+		source = service.bench.motor
+		view = $Sound.View.BENCH
+	elif film:
+		source = menu_film.driver.car
+		view = $Sound.View.FILM
+	if source:
+		var audible = not iris.switching and (testing or film or state in ["countdown","racing"])
+		$Sound.synthesize(source,audible,dt,view)
+	if iris.switching: return
 	if state in ["paused","settings"]: return
 	var ghost_time = elapsed-lap_start
 	if state in ["countdown","racing","finished"]:

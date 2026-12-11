@@ -32,6 +32,7 @@ var manual = false   # manuelle Schaltung (shift), sonst Automatik
 var gear = 1
 var rpm: float
 var boost: float
+var engine_torque: float  # Kurbelwellenmoment in Nm vor Getriebe und Differentialen
 var throttle: float   # Gaspedal 0 … 1 (Tastatur: 0 oder 1)
 var shift_timer: float
 var since_upshift: float
@@ -118,6 +119,7 @@ func reset(point, angle):
 	gear = 1
 	rpm = spec.idleRpm
 	boost = 0
+	engine_torque = 0.0
 	throttle = 0.0
 	shift_timer = 0
 	since_upshift = 0
@@ -273,6 +275,7 @@ func drivetrain(h):
 	if engaged: rpm = clampf(signed_rpm, s.idleRpm, s.maxRpm)
 	else: rpm = lerpf(rpm, minf(target, s.maxRpm), 1-exp(-15*h))
 	if torque > 0: torque *= 1-damage.engine_loss
+	engine_torque = torque
 	for i in 4:
 		wheel_torque[i] = torque * ratio * s.driveEfficiency * share[i]
 		inertia[i] = s.wheelInertia + (s.engineInertia * ratio * ratio * share[i] if engaged else 0.0)

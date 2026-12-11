@@ -106,7 +106,7 @@ Unter **Fahrzeugabstimmung** eine Baugruppe wählen. Mit **← →**, dem Steuer
 - Start-/Zielbogen, Checkpoint-Tore, Leitpfosten und Wald
 - Vier Kameraperspektiven, darunter eine Cockpit-Ansicht (First Person) mit Armaturenbrett, mitdrehendem Lenkrad, Drehzahlmesser, Tacho und Überrollkäfig
 - Rundenzeiten, Falschfahr-Warnung und Minikarte
-- Synthetischer Motor- und Turbosound
+- Eigene Motorakustik für Fünfzylinder-Turbo und Vierzylinder-Sauger. Lastwechsel und Schaltpausen folgen dem Antrieb, die Kameraperspektive verändert die Mischung aus Auspuff und Ansaugung. [Hörbeispiele, Recherche und Klangmodell](docs/motorklang.md)
 - Bestzeiten je Fahrzeug und Strecke im lokalen Spielstand
 
 ## Fahrzeuge und Physik
