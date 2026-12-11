@@ -9,24 +9,23 @@ var rng = RandomNumberGenerator.new()
 func setup(stage, original):
 	course = stage
 	rng.seed = int(stage.meta.seed)
-	ground()
+	ground(original)
+	var ridge = preload("res://landscape/ridges.gd").stage(course)
+	if ridge: add_child(ridge)
 	# Je ein Stamm-/Kronenpaar aus den prozeduralen Fichten und Birken des Rundkurses.
 	for pair in [["pine","Teil30","Teil31"],["birch","Teil32","Teil33"]]:
 		meshes[pair[0]+"_wood"] = original.get_node(pair[1]).multimesh.mesh
 		meshes[pair[0]+"_crown"] = original.get_node(pair[2]).multimesh.mesh
-	meshes.rock = SphereMesh.new()
-	meshes.rock.radial_segments = 7
-	meshes.rock.rings = 2
-	meshes.rock.material = material("716c60")
-	meshes.shrub = SphereMesh.new()
-	meshes.shrub.radial_segments = 6
-	meshes.shrub.rings = 2
-	meshes.shrub.material = material("757347")
+	make_habitat_meshes()
 	for style in [["post","e9e3cb"],["red","b44f38"],["dark","263634"],["steel","dadbce"]]:
 		meshes[style[0]] = BoxMesh.new()
 		meshes[style[0]].material = material(style[1])
 	populate()
 	roadside_cover()
+	if stage.meta.biome == "alpine":
+		forest_stands()
+		talus_fields()
+	else: steppe_meadows()
 	gate(0,"START")
 	gate(course.points.size()-1,"ZIEL")
 	for landmark in stage.meta.landmarks:
@@ -39,7 +38,7 @@ func material(color):
 	m.roughness = 0.87
 	return m
 
-func ground():
+func ground(original):
 	var normals = PackedVector3Array()
 	normals.resize(course.vertices.size())
 	for i in range(0,course.faces.size(),3):
@@ -58,11 +57,18 @@ func ground():
 		arrays[Mesh.ARRAY_TEX_UV] = course.road_uv
 		arrays[Mesh.ARRAY_INDEX] = course.surfaces[i]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if i < 2:
+			var terrain = preload("res://landscape/terrain_material.gd").create(course)
+			terrain.set_shader_parameter("verge",i == 1)
+			terrain.set_shader_parameter("half_width",course.meta.road_width*0.5)
+			mesh.surface_set_material(i,terrain)
+			continue
 		var m = ShaderMaterial.new()
 		m.shader = Ground
-		m.set_shader_parameter("band",i)
+		m.set_shader_parameter("half_width",course.meta.road_width*0.5)
+		var gravel = original.get_node("Teil8").mesh.surface_get_material(0)
+		m.set_shader_parameter("aggregate",gravel.albedo_texture)
 		m.set_shader_parameter("asphalt",course.meta.surface == "asphalt")
-		m.set_shader_parameter("alpine",course.meta.biome == "alpine")
 		mesh.surface_set_material(i,m)
 	var node = MeshInstance3D.new()
 	node.mesh = mesh
@@ -70,7 +76,8 @@ func ground():
 
 func part(key, pos, dimensions, rot = Basis.IDENTITY):
 	# Räumlich gebündelt, damit entfernte Baumgruppen ausgeblendet werden können.
-	var cell = Vector2i(floori(pos.x/(160*S)),floori(pos.z/(160*S)))
+	var cell_width = 56*S if key in ["grass","herbs","shrub"] else 160*S
+	var cell = Vector2i(floori(pos.x/cell_width),floori(pos.z/cell_width))
 	if not batches.has(cell): batches[cell] = {}
 	if not batches[cell].has(key): batches[cell][key] = []
 	batches[cell][key].append(Transform3D(rot.scaled_local(dimensions*S),pos))
@@ -86,7 +93,13 @@ func flush():
 			for i in pieces.size(): mm.set_instance_transform(i,pieces[i])
 			var node = MultiMeshInstance3D.new()
 			node.multimesh = mm
-			if key == "grass": node.visibility_range_end = 100*S
+			if key in ["grass","herbs"]:
+				node.visibility_range_end = 110*S
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif key == "shrub": node.visibility_range_end = 210*S
+			elif key == "distant_fir":
+				node.visibility_range_end = 1150*S
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif key not in ["steel","dark"]: node.visibility_range_end = 720*S
 			add_child(node)
 	batches.clear()
@@ -114,7 +127,7 @@ func populate():
 			else:
 				var rock = alpine or rng.randf()<0.12
 				var w = rng.randf_range(0.7,3.8) if rock else rng.randf_range(0.6,1.9)
-				part("rock" if rock else "shrub",pos,Vector3(w,w*0.77,w*1.35),rot)
+				part("rock%d" % (i%3) if rock else "shrub",pos,Vector3(w,w*0.77,w*1.35),rot)
 				if rock: course.add_obstacle(Vector3(p.x,p.y,w*0.45*S))
 		if i%10 == 0:
 			for direction in [-1,1]:
@@ -122,38 +135,111 @@ func populate():
 				part("post",pos+Vector3.UP*0.49*S,Vector3(0.12,0.98,0.12))
 				part("red",pos+Vector3.UP*0.83*S,Vector3(0.127,0.16,0.127))
 
-## Trockene Grasbüschel und Schuttfelder stehen in Gruppen entlang der Böschung.
+func make_habitat_meshes():
+	var flora = preload("res://landscape/flora.gd")
+	var shapes = RandomNumberGenerator.new()
+	shapes.seed = 1328
+	var stone = ShaderMaterial.new()
+	stone.shader = preload("res://landscape/boulder.gdshader")
+	stone.set_shader_parameter("mineral",preload("res://landscape/granit.jpg"))
+	for variant in 3: meshes["rock%d" % variant] = flora.boulder(shapes,stone)
+	var leaves = ShaderMaterial.new()
+	leaves.shader = preload("res://landscape/leaves.gdshader")
+	leaves.set_shader_parameter("sprays",preload("res://landscape/bewuchs.png"))
+	meshes.grass = flora.plant(0,leaves)
+	meshes.herbs = flora.plant(1,leaves)
+	meshes.shrub = flora.plant(2,leaves)
+	meshes.distant_fir = flora.distant_fir(shapes)
+
+func dress_circuit(track):
+	course = track
+	var original = get_parent()
+	preload("res://landscape/spectators.gd").dress(original)
+	# Die nummerierten Einzelkegel stammen aus World.addMountains im Browserexport.
+	for i in range(172,239):
+		var cone = original.get_node_or_null("Teil%d" % i)
+		if cone is MeshInstance3D and cone.mesh.surface_get_array_len(0) == 31: cone.hide()
+	add_child(preload("res://landscape/ridges.gd").circuit(course))
+	rng.seed = 70244
+	make_habitat_meshes()
+	roadside_cover()
+	flush()
+
 func roadside_cover():
-	var alpine = course.meta.biome == "alpine"
-	var blades = SurfaceTool.new()
-	blades.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 16:
-		var root = Vector3(rng.randf_range(-0.45,0.45),0,rng.randf_range(-0.45,0.45))
-		var direction = Vector3(cos(i*2.4),0,sin(i*2.4))
-		var width = direction.cross(Vector3.UP)*rng.randf_range(0.018,0.04)
-		var tip = root+direction*rng.randf_range(0.06,0.32)+Vector3.UP*rng.randf_range(0.22,0.55)
-		blades.set_color(Color("716341"))
-		blades.add_vertex(root-width)
-		blades.add_vertex(root+width)
-		blades.set_color(Color("c5b173"))
-		blades.add_vertex(tip)
-	blades.generate_normals()
-	meshes.grass = blades.commit()
-	var mat = material("ffffff")
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.vertex_color_use_as_albedo = true
-	meshes.grass.surface_set_material(0,mat)
-	for i in range(0,course.points.size()-1,3):
+	var alpine = course.open_stage and course.meta.biome == "alpine"
+	var half = course.data.roadWidth/(2*S)
+	var stride = 2 if course.open_stage else 1
+	for i in range(0,course.points.size()-1,stride):
 		var side = Vector2.from_angle(course.direction(i)).orthogonal()
-		var p = course.points[i]+side*rng.randf_range(course.meta.road_width/2+4,30)*S*(-1 if rng.randf()<0.5 else 1)
-		var stone = alpine and course.height_at(p.x,p.y)/S > 3430
-		for j in 9:
-			var offset = Vector2(rng.randf_range(-3,3),rng.randf_range(-3,3))*S
-			var foot = p+offset
-			if course.nearest(foot.x,foot.y).y < course.data.roadWidth/2+1.5*S: continue
-			var scale_m = rng.randf_range(0.15,0.95) if stone else rng.randf_range(0.75,1.8)
-			var dimensions = Vector3(1.4,0.74,0.9) if stone else Vector3.ONE
-			part("rock" if stone else "grass",ground_pos(foot),dimensions*scale_m,Basis(Vector3.UP,rng.randf()*TAU))
+		for sign_side in [-1,1]:
+			var p = course.points[i]+side*sign_side*(half+1.6+pow(rng.randf(),1.7)*21)*S
+			var clearance = course.nearest(p.x,p.y).y/S-half-0.8
+			if clearance < 0.6: continue
+			var radius = minf(3.2,clearance)
+			var high = alpine and course.height_at(p.x,p.y)/S > 3480
+			for j in (11 if high else 14):
+				var az = rng.randf()*TAU
+				var foot = p+Vector2.from_angle(az)*rng.randf()*radius*S
+				var size_m = rng.randf_range(0.55,1.22)
+				var key = "herbs" if alpine or not course.open_stage else "grass"
+				var dim = Vector3.ONE
+				if high:
+					key = "rock%d" % (j%3)
+					size_m = rng.randf_range(0.13,0.84)
+					dim = Vector3(1.3,0.62,0.9)
+				elif j == 0 and rng.randf() < 0.53:
+					key = "shrub"
+				part(key,ground_pos(foot),dim*size_m,Basis(Vector3.UP,az))
+
+func forest_stands():
+	for i in range(0,course.points.size()-1,9):
+		var center = course.points[i]
+		var side = Vector2.from_angle(course.direction(i)).orthogonal()
+		for sign_side in [-1,1]:
+			var cluster = center+sign_side*side*rng.randf_range(62,280)*S
+			if course.height_at(cluster.x,cluster.y) > 3540*S: continue
+			for j in 17:
+				var p = cluster+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0,42)*S
+				var cell = Vector2i(floori(p.x/course.CELL),floori(p.y/course.CELL))
+				if course.road_cells.has(cell) and course.nearest(p.x,p.y).y < 30*S: continue
+				var ground_point = ground_pos(p)
+				var limit = clampf((3550-ground_point.y/S)/200,0,1)
+				if limit < 0.1: continue
+				var h = rng.randf_range(7,19)*limit
+				part("distant_fir",ground_point,Vector3.ONE*h,Basis(Vector3.UP,rng.randf()*TAU))
+				course.add_obstacle(Vector3(p.x,p.y,0.034*h*S))
+
+func talus_fields():
+	var width = course.meta.road_width
+	for i in range(0,course.points.size()-1,5):
+		var road = course.points[i]
+		if course.height_at(road.x,road.y)/S < 3430: continue
+		var side = Vector2.from_angle(course.direction(i)).orthogonal()
+		var p = road+side*rng.randf_range(width+4,112)*S*(-1 if rng.randf()<0.5 else 1)
+		var slope = course.gradient(p.x,p.y)
+		var downhill = -slope.normalized()
+		for j in (20 if slope.length() > 0.19 else 9):
+			var foot = p+(downhill*rng.randf_range(-6,13)+side*rng.randf_range(-4,4))*S
+			var w = rng.randf_range(3.2,8.0) if j == 0 else rng.randf_range(0.22,2.4)
+			var cell = Vector2i(floori(foot.x/course.CELL),floori(foot.y/course.CELL))
+			if course.road_cells.has(cell) and course.nearest(foot.x,foot.y).y/S < width/2+w+1: continue
+			part("rock%d" % (j%3),ground_pos(foot),Vector3(w*1.35,w*0.94,w*0.9),Basis(Vector3.UP,-downhill.angle()+rng.randf_range(-0.65,0.65)))
+			if w >= 1.3: course.add_obstacle(Vector3(foot.x,foot.y,w*0.5*S))
+
+func steppe_meadows():
+	for i in range(0,course.points.size()-1,2):
+		var side = Vector2.from_angle(course.direction(i)).orthogonal()
+		for direction in [-1,1]:
+			for band in 3:
+				var p = course.points[i]+side*direction*(course.meta.road_width*0.5+2+band*6+rng.randf_range(0,4))*S
+				var clearance = minf(6,course.nearest(p.x,p.y).y/S-course.meta.road_width*0.5-0.8)
+				if clearance < 0.8: continue
+				for j in 17:
+					var az = rng.randf()*TAU
+					var foot = p+Vector2.from_angle(az)*rng.randf()*clearance*S
+					var kind = "shrub" if j < 3 and band > 0 else "grass"
+					var h = rng.randf_range(0.7,1.65) if kind == "grass" else rng.randf_range(0.75,1.4)
+					part(kind,ground_pos(foot),Vector3.ONE*h,Basis(Vector3.UP,az))
 
 func gate(i, caption):
 	var h = course.direction(i)

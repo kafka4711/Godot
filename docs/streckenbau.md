@@ -59,6 +59,27 @@ Für das Orthofoto den Vorgang `exportImage` mit `bboxSR=4326`, `imageSR=4326`, 
 | Maryhill, Mittellinie und Menübild | -120.824,45.714,-120.794,45.733 | 1800 × 1140 |
 | Pikes Peak, korrigierte Kehre | -105.075,38.861,-105.063,38.870 | 1440 × 1080 |
 
+## Landschaft, Luftbildfarben und Bildkontrolle
+
+Der Nahbereich nutzt Bodenproben für Granitsplitt, Trockenrasen und Waldboden. Relief und Farbe entstehen aus denselben Körnern und Halmen. Die Pflanzentextur enthält einzeln gezeichnete Halme, Samenstände und verzweigte Sträucher. Beim Streckenbau verteilt Godot diese Pflanzen in Gruppen, legt im Hochgebirge Geröllfelder an und lässt die Nadelwaldgruppen zur Baumgrenze hin auslaufen. Ein eigener Geländering aus dem Höhenraster ergänzt die Fernsicht. Der Ring endet spätestens zehn Kilometer außerhalb des Fahrgeländes oder am Rand der verfügbaren Kachel.
+
+Für Maryhill und Pikes Peak enthält das Spiel eine zusätzliche, verkleinerte NAIP-Farbkarte (USDA, Public Domain in den USA). Der Ausschnitt deckt das metrische Fahrgelände ab. Bei der Aufbereitung erhält ein 24 m breiter Korridor um die Mittellinie seine Farbe vom angrenzenden Hang. So scheint die fotografierte moderne Straße an den Kurven der historischen Variante weniger durch. Die Aufbereitung läuft ausschließlich beim Bauen. [USGS-Bilddienst](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer), [Datenrechte](https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery)
+
+Die Werkzeuge laufen in derselben Python-Umgebung wie der Streckenkonverter. Der erste Aufruf von `land_cover.py` gibt die vollständige Downloadadresse mit Ausschnitt und Pixelmaßen aus. Das JPEG unter dem angegebenen lokalen Dateinamen speichern und den zweiten Aufruf ausführen.
+
+```sh
+python tools/stages/land_cover.py maryhill
+python tools/stages/land_cover.py maryhill /tmp/maryhill-naip.jpg
+python tools/stages/land_cover.py pikes_peak
+python tools/stages/land_cover.py pikes_peak /tmp/pikes-naip.jpg
+python tools/stages/bake_landscape.py
+python tools/stages/bake_foliage.py
+godot --headless --editor --path godot --import
+godot --path godot --script ../tools/godot/capture_landscapes.gd -- /tmp/rallye-fotos
+```
+
+Der Fotolauf startet die Spielszene und nimmt vier feste Positionen mit der Verfolgerkamera auf. Für visuelle Änderungen den Befehl vor und nach jedem Durchgang mit getrennten Zielverzeichnissen ausführen. In der Gesamtansicht lassen sich Horizont, Baumgrenze und erkennbare Fahrspur vergleichen. In Originalgröße fallen Wiederholungen, kantige Pflanzensilhouetten oder flimmernde Körnung auf. Die Aufnahmen zeigen das Spiel mit ausgeblendetem HUD. [Vorher-Nachher-Vergleich](landschaft-vergleich.jpg)
+
 ## Eine weitere Prüfung hinzufügen
 
 1. **Ausgabe und Abschnitt festlegen.** Veranstalterkarte und Streckenbuch für Fahrtrichtung, Zeitkontrollen und Vergleichslänge sichern. Datiertes Rennmaterial für Oberfläche, Fahrbahnbreite, Vegetation und markante Stellen heranziehen. Jahr, Ausschnitt, Datenrechte und Abweichungen hier festhalten. Fotos aus Archiven dienen als Sichtreferenz. Für mitgelieferte Daten die Weiterverwendung prüfen.

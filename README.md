@@ -62,6 +62,8 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 
 **Maryhill Loops** führt auf 2,75 km Asphalt durch die engen Kehren der historischen Straße in Washington. **Pikes Peak · Klassik** verbindet auf 19,68 km den Start beim Fahrerlager mit dem Gipfel, auf Schotter und mit 1.433 m Höhenunterschied. Beide Prüfungen haben einen eigenen Start, ein Ziel und Zwischenzeiten. [Recherche, Datenquellen und Anleitung für weitere Strecken](docs/streckenbau.md)
 
+Im Wald säumen Gräser und Unterholz die Piste. Auf den Maryhill Loops dominieren trockene Büschelgräser und niedrige Sträucher. Am Pikes Peak gehen die Fichtenbestände in alpine Matten und Granitschutt über. Die Farben der beiden Berghänge stammen aus NAIP-Orthofotos, die Fernsicht aus dem Höhenraster. [Vier Fahraussichten vor und nach der Überarbeitung](docs/landschaft-vergleich.jpg)
+
 Die Mittellinien und Geländemodelle beruhen auf öffentlichen US-Bundesdaten von Census (TIGER/Line), USDA (NAIP) und USGS (3DEP). Das Menübild von Maryhill ist ein bearbeiteter NAIP-Ausschnitt, das Pikes-Peak-Bild eine verkleinerte Landsat-7-Aufnahme von NASA/Goddard Space Flight Center Scientific Visualization Studio. Beide sind US-Bundeswerke (Public Domain in den USA). Die Streckenmaterialien und die Landschaftsausstattung entstehen prozedural. [NAIP-Daten und Nutzungsrechte](https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery), [NASA-Bildquelle](https://svs.gsfc.nasa.gov/2095/), [NASA-Medienrichtlinien](https://www.nasa.gov/nasa-brand-center/images-and-media/)
 
 ## Werkstatt in Godot

@@ -23,18 +23,42 @@ def packed(a, dtype):
     return base64.b64encode(gzip.compress(np.asarray(a, dtype=dtype).tobytes(), mtime=0)).decode("ascii")
 
 
-def build(stage_id, dem_path):
-    meta = json.loads((SOURCES / f"{stage_id}.json").read_text())
-    geo = np.loadtxt(SOURCES / f"{stage_id}.csv", delimiter=",", skiprows=1)
+def metric_frame(geo, margin):
     # Lokale Tangentialebene um die Strecke, WGS84-Krümmungsradien in Metern.
     origin = geo.mean(axis=0)
     lat = np.radians(origin[1])
     d = 1 - 0.00669437999 * np.sin(lat)**2
     scale = np.pi/180 * 6378137 * np.array([np.cos(lat)/np.sqrt(d), -0.99330562001/d**1.5])
     xy = (geo-origin)*scale
-    offset = xy.min(axis=0)-meta["margin_m"]
+    offset = xy.min(axis=0)-margin
     xy -= offset
-    extent = np.ceil(xy.max(axis=0)+meta["margin_m"])
+    extent = np.ceil(xy.max(axis=0)+margin)
+    return origin, scale, offset, xy, extent
+
+
+def horizon_grid(elevation, extent, border, outer_lo, outer_hi):
+    """Geschlossener Fernring. Der innerste Rand folgt den vier Kanten des Fahrgeländes."""
+    count = 112
+    fractions = np.arange(count, dtype=float) / count
+    rows = []
+    for layer in range(31):
+        t = (layer / 30)**1.25
+        lo = t*outer_lo
+        hi = extent + t*(outer_hi-extent)
+        corners = np.array([lo,[hi[0],lo[1]],hi,[lo[0],hi[1]]])
+        ring = np.concatenate([a+(b-a)*fractions[:,None]
+                               for a,b in zip(corners,np.roll(corners,-1,axis=0))])
+        h = elevation(ring)
+        if layer == 0:
+            h = np.concatenate([a+(b-a)*fractions for a,b in zip(border,np.roll(border,-1))])
+        rows.append(np.column_stack([ring[:,0],h,ring[:,1]]))
+    return {"columns":4*count,"xyz":packed(np.concatenate(rows),"<f4")}
+
+
+def build(stage_id, dem_path):
+    meta = json.loads((SOURCES / f"{stage_id}.json").read_text())
+    geo = np.loadtxt(SOURCES / f"{stage_id}.csv", delimiter=",", skiprows=1)
+    origin, scale, offset, xy, extent = metric_frame(geo,meta["margin_m"])
     # Kleine Ecken der kartierten Polylinie abrunden, Endpunkte erhalten.
     middle = np.empty((2*(len(xy)-1), 2))
     middle[::2] = 0.85*xy[:-1]+0.15*xy[1:]
@@ -117,6 +141,16 @@ def build(stage_id, dem_path):
                 "road_uv":packed(road_uv,"<f4"),
                 "faces":[packed(faces[groups==i],"<i4") for i in range(3)],
                 "line":packed(np.column_stack([timing_line[:,0],timing_profile,timing_line[:,1]]),"<f4")}
+        # Fernsicht endet innerhalb der verfügbaren Höhenkachel. Fahrphysik und Streckenraster bleiben lokal.
+        corners = np.array([[0,0],[extent[0],0],extent,[0,extent[1]]])
+        raster_box = dem.bounds
+        llx, lly = transform_crs(dem.crs,"EPSG:4326",
+                                 [raster_box.left,raster_box.right],[raster_box.top,raster_box.bottom])
+        limit = (np.column_stack([llx,lly])-origin)*scale-offset
+        lo = np.minimum(0,np.maximum(-10000,limit.min(axis=0)+120))
+        hi = np.maximum(extent,np.minimum(extent+10000,limit.max(axis=0)-120))
+        horizon = horizon_grid(elevation,extent,elevation(corners),lo,hi)
+        (OUT/f"{stage_id}_horizon.json").write_text(json.dumps(horizon,separators=(",",":"))+"\n")
     meta["landmarks"] = [[k,*np.round((np.array([lon,lat])-origin)*scale-offset,1)] for k,lon,lat in meta["landmarks"]]
     route, profile = timing_line, timing_profile
     pick = np.unique(np.linspace(0,len(route)-1,min(len(route),320)).astype(int))

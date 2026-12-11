@@ -71,6 +71,11 @@ var inputs = {"steer":0.0,"gas":0.0,"brake":0.0,"handbrake":false}
 func _ready():
 	save_data.load(save_path)
 	var id = save_data.get_value("garage","car","groupB")
+	var forest_floor = preload("res://landscape/terrain_material.gd").create()
+	for i in range(2,7): $Track.get_node("Teil%d" % i).material_override = forest_floor
+	var forest_cover = Landscape.new()
+	$Track.add_child(forest_cover)
+	forest_cover.dress_circuit(course)
 	scenery = Scenery.new(course,$Track)
 	add_child(ghost)
 	ghost.setup(course,save_path)
@@ -126,8 +131,8 @@ func select_course(track_id):
 		add_child(landscape)
 		landscape.setup(course,$Track)
 		stage_environment = $WorldEnvironment.environment.duplicate()
-		stage_environment.fog_depth_begin = 5000
-		stage_environment.fog_depth_end = 41000
+		stage_environment.fog_depth_begin = 3500
+		stage_environment.fog_depth_end = 85000
 	show_course()
 	ghost.setup(course,save_path)
 	ghost.set_car(car.spec,MODELS[car.spec.id])
@@ -137,7 +142,7 @@ func show_course():
 	$Track.visible = not course.open_stage
 	if landscape: landscape.show()
 	camera.environment = stage_environment
-	camera.far = 60000 if course.open_stage else 9000
+	camera.far = 170000 if course.open_stage else 9000
 
 func track_menu():
 	state = "tracks"
