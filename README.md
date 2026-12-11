@@ -66,6 +66,14 @@ Im Wald säumen Gräser und Unterholz die Piste. Auf den Maryhill Loops dominier
 
 Die Mittellinien und Geländemodelle beruhen auf öffentlichen US-Bundesdaten von Census (TIGER/Line), USDA (NAIP) und USGS (3DEP). Das Menübild von Maryhill ist ein bearbeiteter NAIP-Ausschnitt, das Pikes-Peak-Bild eine verkleinerte Landsat-7-Aufnahme von NASA/Goddard Space Flight Center Scientific Visualization Studio. Beide sind US-Bundeswerke (Public Domain in den USA). Die Streckenmaterialien und die Landschaftsausstattung entstehen prozedural. [NAIP-Daten und Nutzungsrechte](https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery), [NASA-Bildquelle](https://svs.gsfc.nasa.gov/2095/), [NASA-Medienrichtlinien](https://www.nasa.gov/nasa-brand-center/images-and-media/)
 
+## Grafikpipeline und Farbabstimmung
+
+Godot 4.7.2 nutzt den Compatibility-Renderer mit 2× MSAA. Strecke und Werkstatt verwenden Materialien mit Rauheit und Oberflächenrelief, Echtzeitschatten und eine gemeinsame 3D-LUT. Draußen kommen der prozedurale Himmel und Tiefennebel hinzu. Die Werkstatt nutzt filmisches Tonemapping, eine lokale Reflexionssonde und vorberechnete Umgebungsabschattung am Boden.
+
+Die LUT verstärkt vor allem gedeckte Farbtöne und erhöht den Mitteltonkontrast leicht. Grau bleibt neutral. Die Farbanpassung erfolgt nach dem Tonemapping der 3D-Szene. HUD und Menüs liegen darüber. Das RGB-Raster mit 33 × 33 × 33 Einträgen ist als verlustfreie Texture3D eingebunden und lässt sich mit `python tools/godot/bake_color_lut.py` (Pillow) neu erzeugen. [Vergleichsbilder aus dem Spiel](docs/farbabstimmung.jpg)
+
+Bildschirmbasierte Umgebungsabschattung (SSAO), Bloom und gebackene indirekte Beleuchtung per LightmapGI sind bisher ungenutzt. Gerade in der Garage könnte eine Lightmap zurückgeworfenes Licht an Wänden und Geräten abbilden. Für volumetrischen Nebel, Screen-Space-Reflexionen und temporale Kantenglättung (TAA) wäre bei den integrierten Godot-Verfahren ein Forward+-Renderpfad erforderlich. [Godots Renderer-Vergleich](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html)
+
 ## Werkstatt in Godot
 
 Die Garage hat eine Scherenhebebühne mit vier Rollenpaaren, Werkzeugwagen, Werkbänke und ein Reifenregal. Modelle und Oberflächen entstehen im Spiel prozedural.
