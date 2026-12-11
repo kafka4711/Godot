@@ -34,8 +34,9 @@ func zone(point, end_hit):
 
 func inset(point, end_hit):
 	var result = 0.0
-	for i in ZONES:
-		if dents[i].w == 0 or (i < 4) != end_hit: continue
+	var first = 0 if end_hit else 4
+	for i in range(first,first+4):
+		if dents[i].w == 0: continue
 		var center = Vector2(centers[i].x,centers[i].z)
 		var weight = maxf(0,1.0-center.distance_squared_to(point)/(centers[i].w*centers[i].w))
 		var axis = absf(dents[i].x if end_hit else dents[i].z)

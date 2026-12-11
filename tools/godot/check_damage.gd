@@ -66,7 +66,7 @@ func run():
 		pole.vx = 17*Car.SCALE
 		pole.damage.contact(pole,Vector2(spec.length/(2*Car.SCALE),0),Vector2.LEFT,1.0/pole.damage.POST_MASS)
 		check(pole.damage.worst < 0.001 and pole.vx > 16.8*Car.SCALE,"Leichter Leitpfosten gibt nach")
-		check_bodywork(spec,fast.damage)
+		check_bodywork(spec,fast.damage,side)
 		var depth = fast.damage.worst
 		fast.damage.contact(fast,Vector2(spec.length/(2*Car.SCALE),0),Vector2.LEFT)
 		check(fast.damage.worst==depth,"Sich lösender Kontakt richtet keinen weiteren Schaden an")
@@ -88,19 +88,32 @@ func run():
 	quit(1 if failed else 0)
 
 
-func check_bodywork(spec, damage):
+func check_bodywork(spec, damage, side):
 	var scene = load("res://assets/"+spec.id+".scn")
 	var player = scene.instantiate()
 	var ghost = scene.instantiate()
 	root.add_child(player)
 	var body = player.get_node("Body")
-	var view = preload("res://damage/bodywork.gd").new()
-	view.update(body,damage,Car.SCALE)
+	var view = preload("res://damage/bodywork.gd").new(body,Car.SCALE)
 	var panel = body.find_children("*","MeshInstance3D",true,false)[0]
 	var other = ghost.get_node(player.get_path_to(panel))
-	check(panel.get_active_material(0) is ShaderMaterial and other.get_active_material(0) is StandardMaterial3D,
+	var prepared = panel.get_active_material(0)
+	check(prepared is ShaderMaterial and prepared.get_shader_parameter("dent_count") == 0,"Karosserie vor dem ersten Treffer vorbereitet")
+	view.update(damage)
+	check(panel.get_active_material(0) == prepared and prepared.get_shader_parameter("dent_count") > 0
+		and other.get_active_material(0) is StandardMaterial3D,
 		"Verformung betrifft nur das getroffene Modell")
-	view.update(body,Car.new(spec).damage,Car.SCALE)
-	check(panel.get_active_material(0)==other.get_active_material(0),"Unbeschädigter Wagen hat die ursprünglichen Materialien")
+	side.vx = 17*Car.SCALE
+	side.damage.contact(side,Vector2(spec.length/(2*Car.SCALE),-0.42),Vector2.LEFT)
+	view.update(side.damage)
+	var dents = prepared.get_shader_parameter("dents")
+	var anchors = prepared.get_shader_parameter("anchors")
+	check(prepared.get_shader_parameter("dent_count") == 2 and dents[0] == side.damage.dents[0]
+		and dents[1] == side.damage.dents[7] and anchors[1] == side.damage.centers[7],
+		"Front- und Seitenschaden erreichen die GPU ohne leere Zonen")
+	side.damage.repair()
+	view.update(side.damage)
+	check(panel.get_active_material(0) == prepared and prepared.get_shader_parameter("dent_count") == 0,
+		"Reparatur stellt die Form mit denselben vorbereiteten Materialien wieder her")
 	player.free()
 	ghost.free()

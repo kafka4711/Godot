@@ -83,9 +83,10 @@ func edge_contact(car, normal, clearance):
 
 func circle_contact(car, obstacle):
 	var delta = Vector2(obstacle.x-car.x,obstacle.y-car.y)
-	var half = Vector2(car.spec.length,car.spec.width)*0.5/car.SCALE
+	var reach = car.collision_radius_world+obstacle.z
+	if delta.length_squared() > reach*reach: return
+	var half = car.collision_half
 	var radius = obstacle.z/car.SCALE
-	if delta.length_squared() > pow((half.length()+radius)*car.SCALE,2): return
 	if car.airborne and car.z > height_at(obstacle.x,obstacle.y)+obstacle.w: return
 	var local = delta.rotated(-car.heading)/car.SCALE
 	var lo = -half

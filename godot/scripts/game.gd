@@ -138,7 +138,7 @@ func select_car(id):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	add_child(model)
 	body = model.find_child("Body")
-	bodywork = preload("res://damage/bodywork.gd").new()
+	bodywork = preload("res://damage/bodywork.gd").new(body,Car.SCALE)
 	steering = model.find_child("Steering")
 	wheels.clear()
 	pivots.clear()
@@ -578,7 +578,7 @@ func pose(dt):
 	model.position = Vector3(car.x,car.z,car.y)
 	model.rotation = Vector3(car.ground_roll,-car.heading,car.ground_pitch)
 	body.rotation = Vector3(car.body_roll*1.6,0,car.body_pitch*1.6)
-	bodywork.update(body,car.damage,Car.SCALE)
+	bodywork.update(car.damage)
 	for i in 4:
 		pivots[i].rotation.y = -car.steer_wheel[i]
 		pivots[i].rotation.x = car.damage.wheel_wear[i]*0.15*(-1 if i%2 else 1)
