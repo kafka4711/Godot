@@ -50,6 +50,7 @@ var wheel_load = wheel_omega.duplicate()
 var wheel_slip = wheel_omega.duplicate()
 var wheel_torque = wheel_omega.duplicate()
 var inertia = wheel_omega.duplicate()
+var toe = PackedFloat64Array([0,0,0,0])
 var steer_wheel = wheel_omega.duplicate()
 var share: Array
 var wheel_x: Array
@@ -66,6 +67,9 @@ var kappa: float
 func _init(data):
 	spec = data
 	var s = spec
+	# Positive Vorspur dreht das linke Rad nach rechts und das rechte nach links.
+	for i in 4:
+		toe[i] = deg_to_rad(s.get("toeFront" if i < 2 else "toeRear",0.0))*(1 if i%2 == 0 else -1)
 	var fs = s.frontDriveShare
 	share = [fs / 2, fs / 2, (1 - fs) / 2, (1 - fs) / 2]
 	wheel_x = [s.cgToFront, s.cgToFront, -s.cgToRear, -s.cgToRear]
@@ -90,6 +94,7 @@ func reset(point, angle):
 	ground_roll = 0
 	yaw_rate = 0
 	steer_angle = 0
+	for i in 4: steer_wheel[i] = toe[i]
 	gear = 1
 	rpm = spec.idleRpm
 	boost = 0
@@ -268,7 +273,7 @@ func step(h, inputs, surface, slope):
 	steer_angle = move_toward(steer_angle, target, h * (s.steerReturn if returning else s.steerRate))
 	var tangent = tan(steer_angle)
 	for i in 2:
-		steer_wheel[i] = atan(s.wheelbase * tangent / (s.wheelbase - wheel_y[i] * tangent))
+		steer_wheel[i] = toe[i]+atan(s.wheelbase * tangent / (s.wheelbase - wheel_y[i] * tangent))
 
 	# Pedale 0 … 1 (Tastatur liefert true/false); mit Automatik ist im Rückwärtsgang die Bremse das Gas
 	var gas = clampf(float(inputs.gas), 0, 1)
