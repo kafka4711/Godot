@@ -1,0 +1,106 @@
+extends "res://scripts/course.gd"
+## Fahrbahn und Hang teilen sich die Dreiecke mit der Darstellung.
+const SCALE = 10.5
+const CELL = 60.0*SCALE
+var meta
+var vertices: PackedVector3Array
+var road_uv: PackedVector2Array
+var faces = PackedInt32Array()
+var surfaces: Array[PackedInt32Array] = []
+var road_cells = {}
+var terrain_cells = {}
+
+func unpack(text):
+	return Marshalls.base64_to_raw(text).decompress_dynamic(64*1024*1024,FileAccess.COMPRESSION_GZIP)
+
+func _init(description):
+	super(false)
+	meta = description
+	id = meta.id
+	open_stage = true
+	var source = load("res://stages/%s_mesh.json" % id).data
+	var scale_up = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*SCALE),Vector3.ZERO)
+	vertices = scale_up*unpack(source.xyz).to_vector3_array()
+	road_uv = unpack(source.road_uv).to_vector2_array()
+	var line = scale_up*unpack(source.line).to_vector3_array()
+	for p in line: points.append(Vector2(p.x,p.z))
+	data = {"cars":DATA.data.cars,"views":DATA.data.views,"surfaces":DATA.data.surfaces,
+		"width":meta.extent[0]*SCALE,"height":meta.extent[1]*SCALE,"roadWidth":meta.road_width*SCALE,
+		"vergeWidth":1.25*SCALE,"grid":[0,0,0,0,2*SCALE],"asphalt":[],"checkpoints":[]}
+	data.asphalt.resize(points.size())
+	data.asphalt.fill(meta.surface == "asphalt")
+	for i in points.size()-1:
+		index_bounds(road_cells,points[i].min(points[i+1])-Vector2.ONE*CELL,points[i].max(points[i+1])+Vector2.ONE*CELL,i)
+	var last = 0
+	var heading_at_gate = direction(0)
+	for i in range(1,points.size()-2):
+		var turning = absf(angle_difference(heading_at_gate,direction(i))) > 0.82
+		if i-last >= 35 or (i-last >= 5 and turning):
+			data.checkpoints.append(i)
+			heading_at_gate = direction(i)
+			last = i
+	for encoded in source.faces:
+		var indices = unpack(encoded).to_int32_array()
+		surfaces.append(indices)
+		faces.append_array(indices)
+	for k in range(0,faces.size(),3):
+		var a = vertices[faces[k]]
+		var b = vertices[faces[k+1]]
+		var c = vertices[faces[k+2]]
+		var lo = a.min(b).min(c)
+		var hi = a.max(b).max(c)
+		index_bounds(terrain_cells,Vector2(lo.x,lo.z),Vector2(hi.x,hi.z),k)
+
+func index_bounds(table, lo, hi, index):
+	for x in range(floori(lo.x/CELL),floori(hi.x/CELL)+1):
+		for z in range(floori(lo.y/CELL),floori(hi.y/CELL)+1):
+			var cell = Vector2i(x,z)
+			if not table.has(cell): table[cell] = []
+			table[cell].append(index)
+
+func height_at(x,z):
+	x = clampf(x,0.1,data.width-0.1)
+	z = clampf(z,0.1,data.height-0.1)
+	var cell = Vector2i(floori(x/CELL),floori(z/CELL))
+	for k in terrain_cells.get(cell,[]):
+		var a = vertices[faces[k]]
+		var b = vertices[faces[k+1]]-a
+		var c = vertices[faces[k+2]]-a
+		var det = b.x*c.z-b.z*c.x
+		if absf(det) < 0.00001: continue
+		var u = ((x-a.x)*c.z-(z-a.z)*c.x)/det
+		var v = (b.x*(z-a.z)-b.z*(x-a.x))/det
+		if u >= -0.0001 and v >= -0.0001 and u+v <= 1.0001: return a.y+b.y*u+c.y*v
+	return meta.start_m*SCALE
+
+func direction(index):
+	var i = clampi(index,0,points.size()-2)
+	return (points[i+1]-points[i]).angle()
+
+func nearest(x,z):
+	var pos = Vector2(x,z)
+	var candidates = road_cells.get(Vector2i(floori(x/CELL),floori(z/CELL)))
+	if candidates == null: candidates = range(points.size()-1)
+	var best = INF
+	var progress = 0.0
+	for i in candidates:
+		var delta = points[i+1]-points[i]
+		var t = (pos-points[i]).dot(delta)/delta.length_squared()
+		var approach = -30*SCALE/delta.length() if i == 0 else 0.0
+		var runout = 1+30*SCALE/delta.length() if i == points.size()-2 else 1.0
+		t = clampf(t,approach,runout)
+		var d = pos.distance_squared_to(points[i]+t*delta)
+		if d < best:
+			best = d
+			progress = i+clampf(t,0,1)
+	return Vector2(progress,sqrt(best))
+
+func crosses_gate(before, after, index):
+	var forward = Vector2.from_angle(direction(index))
+	if index > 0:
+		forward = (forward+Vector2.from_angle(direction(index-1))).normalized()
+	var a = (before-points[index]).dot(forward)
+	var b = (after-points[index]).dot(forward)
+	if a >= 0 or b < 0: return false
+	var hit = before.lerp(after,-a/(b-a))
+	return hit.distance_to(points[index]) <= data.roadWidth/2+data.vergeWidth

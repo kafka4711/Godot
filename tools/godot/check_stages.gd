@@ -1,0 +1,132 @@
+extends SceneTree
+## Streckenwechsel, Torüberquerungen und Spielstände mit isolierter Testdatei.
+var failed = false
+var g
+var path = OS.get_temp_dir().path_join("rallye-etappen-%d.cfg" % OS.get_process_id())
+
+func _initialize():
+	call_deferred("run")
+
+func check(ok, title):
+	print(("OK  " if ok else "FEHLER  ")+title)
+	if not ok: failed = true
+
+func open_game():
+	g = load("res://main.tscn").instantiate()
+	g.save_path = path
+	root.add_child(g)
+	g.set_process(false)
+	g.set_physics_process(false)
+
+func run():
+	open_game()
+	var args = OS.get_cmdline_user_args()
+	if not args.is_empty():
+		if args.size() == 2 and args[0] == "--fahren" and g.catalog.entries.has(args[1]) and args[1] != "circuit":
+			drive(args[1])
+		else: check(false,"Erwartet: --fahren <Prüfungs-ID>")
+		cleanup()
+		return
+	g.ui.select(3)
+	g.handle_key(KEY_ENTER)
+	g.handle_key(KEY_DOWN)
+	check(g.preview.visible and g.preview.info.id == "maryhill","Vorschau folgt Tastaturauswahl")
+	g.handle_key(KEY_ESCAPE)
+	check(g.course.id == "circuit" and not g.preview.visible,"Abbrechen behält Rundkurs bei")
+	var times = {}
+	for stage in ["maryhill","pikes_peak"]:
+		g.menu_action("tracks")
+		g.ui.select(1 if stage == "maryhill" else 2)
+		g.handle_key(KEY_ENTER)
+		var c = g.course
+		check(c.id == stage and not g.get_node("Track").visible and g.state == "countdown","Aktiver Start und richtige Geometrie · "+stage)
+		var end = c.points.size()-1
+		var forward = Vector2.from_angle(c.direction(end))
+		g.stage_progress(c.points[end]-forward,c.points[end]+forward)
+		check(g.next_checkpoint == 0 and g.state != "finished","Direktfahrt zum Ziel zählt nicht")
+		g.state = "racing"
+		var target = c.data.checkpoints[0]
+		forward = Vector2.from_angle(c.direction(target))
+		g.stage_progress(c.points[target]+forward,c.points[target]-forward)
+		var side = forward.orthogonal()*c.data.roadWidth
+		g.stage_progress(c.points[target]-forward+side,c.points[target]+forward+side)
+		check(g.next_checkpoint == 0,"Gegenrichtung und Vorbeifahrt zählen nicht")
+		g.stage_progress(c.points[target]-forward,c.points[target]+forward)
+		g.handle_key(KEY_R)
+		check(g.next_checkpoint == 1 and c.nearest(g.car.x,g.car.y).x == target,"Reset zum zuletzt durchfahrenen Tor")
+		g.start_race()
+		var max_error = 0.0
+		for i in range(0,c.points.size(),7):
+			var p = c.points[i]
+			max_error = maxf(max_error,c.nearest(p.x,p.y).y)
+			var y = c.height_at(p.x,p.y)/c.SCALE
+			if not is_finite(y) or y < c.meta.start_m-80 or y > c.meta.finish_m+80: failed = true
+		check(max_error < 0.1 and c.direction(end) == c.direction(end-1),"Mittellinie und offene Zielrichtung")
+		check(c.surface(c.nearest(c.points[2].x,c.points[2].y)).name == ("Asphalt" if stage=="maryhill" else "Schotter"),"Belag passt zur Beschreibung")
+		# Die vollständige Strecke segmentweise durch die reale Tor- und Ergebnislogik fahren.
+		g.state = "racing"
+		for i in range(1,c.points.size()):
+			var p = c.points[i]
+			g.elapsed += 0.42
+			g.car.x = p.x
+			g.car.y = p.y
+			g.car.z = c.height_at(p.x,p.y)
+			g.ghost.record(g.elapsed,g.car)
+			g.stage_progress(c.points[i-1],p)
+		times[stage] = g.elapsed
+		check(g.state == "finished" and g.laps.size() == 1 and g.next_checkpoint == c.data.checkpoints.size(),"Alle Tore bis ins Ziel · "+stage)
+		check(is_equal_approx(g.record("best_race"),g.elapsed) and g.ghost.best != null,"Prüfungsrekord und Geist gespeichert")
+		g.main_menu()
+		g.menu_action("garage")
+		g.main_menu()
+		check(g.landscape.visible and not g.get_node("Track").visible and g.camera.environment == g.stage_environment,"Garage kehrt zur aktiven Landschaft zurück")
+	g.free()
+	open_game()
+	check(g.course.id == "pikes_peak" and is_equal_approx(g.record("best_race"),times.pikes_peak),"Auswahl und Bestzeit nach Neustart")
+	g.select_course("maryhill")
+	check(is_equal_approx(g.record("best_race"),times.maryhill) and is_equal_approx(g.ghost.best.time,times.maryhill),"Rekord und Geist zwischen Strecken getrennt")
+	g.select_course("circuit")
+	check(g.record("best_race") == 0 and g.ghost.best == null and g.get_node("Track").visible,"Rückkehr zur ursprünglichen Rundstrecke")
+	cleanup()
+
+func cleanup():
+	var stages = g.catalog.entries.keys()
+	g.free()
+	for id in stages:
+		var file = path.get_basename()+"_ghost_"+id+"_groupB.dat"
+		if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
+	DirAccess.remove_absolute(path)
+	quit(1 if failed else 0)
+
+## Langsame Prüffahrt mit echten Lenk-, Gas- und Bremseingaben.
+func drive(id):
+	g.menu_action("tracks")
+	g.menu_action("stage/"+id)
+	var c = g.course
+	var step = 1.0/30
+	var stuck = 0.0
+	var last_gate = -1
+	for _tick in 140000:
+		var car = g.car
+		var m = c.nearest(car.x,car.y)
+		var aim_i = mini(int(m.x)+2,c.points.size()-1)
+		var aim = c.points[aim_i]
+		if aim_i == c.points.size()-1: aim += Vector2.from_angle(c.direction(aim_i))*35
+		var steer = angle_difference(car.heading,(aim-Vector2(car.x,car.y)).angle())
+		var bend = absf(angle_difference(c.direction(int(m.x)),c.direction(int(m.x)+4)))
+		var target = clampf(14.5/(1+2.5*bend),3.7,14.5)*c.SCALE
+		g.controls.stick_x = clampf(steer*2.7,-1,1)
+		g.controls.gas_pedal = clampf(0.25+(target-car.speed)*0.07,0.0,1.0)
+		g.controls.brake_pedal = clampf((car.speed-target)*0.045,0.0,1.0)
+		g._physics_process(step)
+		if g.state == "finished":
+			check(g.next_checkpoint == c.data.checkpoints.size() and g.ghost.best != null,
+				"%s · Ziel nach %.1f s und %d Toren mit gespeicherter Bestfahrt" % [c.meta.title,g.elapsed,g.next_checkpoint])
+			return
+		stuck = 0 if last_gate != g.next_checkpoint else stuck+step
+		last_gate = g.next_checkpoint
+		if stuck > 66:
+			print("Stecken geblieben ",id," ",m," Tor ",g.next_checkpoint," Zielindex ",c.data.checkpoints[mini(g.next_checkpoint,c.data.checkpoints.size()-1)])
+			failed = true
+			return
+	check(false,"Ziel innerhalb der maximalen Schrittzahl erreichen")

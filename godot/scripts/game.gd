@@ -4,6 +4,10 @@ const Car = preload("res://scripts/car.gd")
 const Setup = preload("res://workshop/setup.gd")
 const ServiceMenu = preload("res://workshop/service_menu.gd")
 const Workshop = preload("res://workshop/garage.tscn")
+const StageCourse = preload("res://stages/stage_course.gd")
+const Landscape = preload("res://stages/landscape.gd")
+const Catalog = preload("res://stages/catalog.gd")
+const Preview = preload("res://stages/preview.gd")
 const Course = preload("res://scripts/course.gd")
 const Scenery = preload("res://scripts/scenery.gd")
 const Ghost = preload("res://scripts/ghost.gd")
@@ -14,12 +18,17 @@ const COUNTDOWN = 3.0
 const CAMERAS = ["Verfolger","Verfolger weit","Cockpit","Motorhaube"]
 const FOV = [62.0,62.0,72.0,66.0]
 const BOOST = [14.0,14.0,8.0,12.0]
-const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"]]
+const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"],["tracks","Streckenauswahl"]]
 const PAUSE = [["resume","Weiterfahren"],["drive","Neustart"],["settings","Einstellungen"],["main","Hauptmenü"]]
 const HELP = "↑ / W   Gas     ↓ / S   Bremsen und rückwärts\n← → / A D   Lenken     Leertaste   Handbremse\nC   Kamera     V halten   Rückblick     M   Ton\nQ / E   Schalten (Manuell)     R   Checkpoint     P / Esc   Pause\nGamepad   R2 / L2 Gas und Bremse · R1 / L1 Schalten · ✕ Handbremse\nKreuz ← → Kamera · ↓ Rückblick · ↑ Einstellungen"
 
 var save_path = "user://rallye.cfg"
-var course = Course.new()
+var circuit = Course.new()
+var course = circuit
+var catalog
+var preview = Preview.new()
+var landscape
+var stage_environment: Environment
 var car
 var scenery
 var ghost = Ghost.new()
@@ -62,6 +71,11 @@ var inputs = {"steer":0.0,"gas":0.0,"brake":0.0,"handbrake":false}
 func _ready():
 	save_data.load(save_path)
 	var id = save_data.get_value("garage","car","groupB")
+	var forest_floor = preload("res://landscape/terrain_material.gd").create()
+	for i in range(2,7): $Track.get_node("Teil%d" % i).material_override = forest_floor
+	var forest_cover = Landscape.new()
+	$Track.add_child(forest_cover)
+	forest_cover.dress_circuit(course)
 	scenery = Scenery.new(course,$Track)
 	add_child(ghost)
 	ghost.setup(course,save_path)
@@ -71,6 +85,12 @@ func _ready():
 	service = ServiceMenu.new(self)
 	ui.hint_provider = service.hint
 	ui.action.connect(menu_action)
+	catalog = Catalog.new(circuit)
+	ui.root.add_child(preview)
+	preview.hide()
+	ui.selection_changed.connect(preview_track)
+	var track_id = save_data.get_value("rennen","strecke","circuit")
+	if catalog.entries.has(track_id): select_course(track_id)
 	main_menu()
 
 func select_car(id):
@@ -97,6 +117,47 @@ func configure_physics(id):
 	car.steer_assist = save_data.get_value("settings","assist",true)
 	car.manual = save_data.get_value("settings","manual",false)
 
+func select_course(track_id):
+	if course.id == track_id: return
+	if landscape:
+		remove_child(landscape)
+		landscape.queue_free()
+		landscape = null
+	course = circuit
+	stage_environment = null
+	if track_id != circuit.id:
+		course = StageCourse.new(catalog.entries[track_id])
+		landscape = Landscape.new()
+		add_child(landscape)
+		landscape.setup(course,$Track)
+		stage_environment = $WorldEnvironment.environment.duplicate()
+		stage_environment.fog_depth_begin = 3500
+		stage_environment.fog_depth_end = 85000
+	show_course()
+	ghost.setup(course,save_path)
+	ghost.set_car(car.spec,MODELS[car.spec.id])
+	ui.setup(course)
+
+func show_course():
+	$Track.visible = not course.open_stage
+	if landscape: landscape.show()
+	camera.environment = stage_environment
+	camera.far = 170000 if course.open_stage else 9000
+
+func track_menu():
+	state = "tracks"
+	var entries = []
+	for track_id in catalog.entries:
+		entries.append(["stage/"+track_id,catalog.entries[track_id].title])
+	entries.append(["main","Zurück"])
+	ui.menu("STRECKENAUSWAHL","Prüfung wählen und starten",entries,"",catalog.entries.keys().find(course.id))
+
+func preview_track(action):
+	if state != "tracks": return
+	if action.begins_with("stage/"):
+		preview.show_entry(catalog.entries[action.get_slice("/",1)])
+	else: preview.hide()
+
 func place_car(index):
 	car.reset(course.points[index],course.direction(index))
 	car.z = course.height_at(car.x,car.y)
@@ -107,8 +168,8 @@ func place_car(index):
 	pose(0)
 
 func reset_race():
-	place_car(3)
-	scenery.reset()
+	place_car(0 if course.open_stage else 3)
+	if not course.open_stage: scenery.reset()
 	ghost.start_lap()
 	$Effects.clear()
 	laps.clear()
@@ -119,26 +180,28 @@ func reset_race():
 	countdown = COUNTDOWN
 	wrong_way = 0
 	landing_shake = 0
-	surface = course.data.surfaces.road
+	surface = course.surface(course.nearest(car.x,car.y))
 	message("",0)
 
 func leave_workshop():
 	if not workshop or not workshop.visible: return
 	service.close()
 	workshop.hide()
-	$Track.show()
+	show_course()
 	$Sun.show()
 	$Effects.show()
-	camera.environment = null
 
 func main_menu(selected = 0):
+	preview.hide()
 	leave_workshop()
 	state = "menu"
 	reset_race()
 	ui.set_hud(false)
-	ui.menu("RALLYE 3D","Schotterpiste · 3 Runden",MAIN,"Auto   %s\n\n%s" % [car.spec.name,HELP],selected)
+	var title = catalog.entries[course.id].title+(" · Bergprüfung" if course.open_stage else " · 3 Runden")
+	ui.menu("RALLYE 3D",title,MAIN,"Auto   %s\n\n%s" % [car.spec.name,HELP],selected)
 
 func start_race():
+	preview.hide()
 	leave_workshop()
 	reset_race()
 	state = "countdown"
@@ -156,6 +219,7 @@ func garage():
 		add_child(workshop)
 	workshop.show()
 	$Track.hide()
+	if landscape: landscape.hide()
 	$Sun.hide()
 	$Effects.hide()
 	camera.environment = workshop.environment
@@ -178,7 +242,8 @@ func settings(selected = 0):
 func menu_action(id):
 	match id:
 		"drive": start_race()
-		"main": main_menu(1 if state == "garage" else 0)
+		"main": main_menu(1 if state == "garage" else (3 if state == "tracks" else 0))
+		"tracks": track_menu()
 		"garage":
 			orbit = 0.88
 			orbit_pitch = 0.28
@@ -217,6 +282,12 @@ func menu_action(id):
 			snap = true
 		_:
 			if state == "garage": service.action(id)
+			elif state == "tracks" and id.begins_with("stage/"):
+				var track_id = id.get_slice("/",1)
+				select_course(track_id)
+				save_data.set_value("rennen","strecke",track_id)
+				persist()
+				start_race()
 
 func persist():
 	if save_data.save(save_path) == OK: return true
@@ -224,7 +295,10 @@ func persist():
 	return false
 
 func record(key):
-	return save_data.get_value(car.spec.id,key,0.0)
+	return save_data.get_value(record_section(),key,0.0)
+
+func record_section():
+	return course.id+"/"+car.spec.id if course.open_stage else car.spec.id
 
 func _input(event):
 	if not is_node_ready(): return
@@ -282,11 +356,12 @@ func handle_key(key):
 			pause_menu()
 	elif state == "settings" and key == KEY_ESCAPE: menu_action("back")
 	elif state == "settings" and ui.selected < 3 and key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]: ui.confirm()
-	elif state in ["menu","paused","finished","settings"]:
+	elif state == "tracks" and key == KEY_ESCAPE: main_menu(3)
+	elif state in ["menu","paused","finished","settings","tracks"]:
 		if key in [KEY_UP,KEY_W]: ui.select(ui.selected-1)
 		elif key in [KEY_DOWN,KEY_S]: ui.select(ui.selected+1)
 		elif key in [KEY_ENTER,KEY_KP_ENTER]: ui.confirm()
-	elif state == "racing" and key == KEY_R: place_car((last_checkpoint+2)%course.points.size())
+	elif state == "racing" and key == KEY_R: place_car(last_checkpoint if course.open_stage else (last_checkpoint+2)%course.points.size())
 	elif key == KEY_E: shift(1)
 	elif key == KEY_Q: shift(-1)
 
@@ -302,8 +377,8 @@ func _physics_process(dt):
 	if state == "garage":
 		service.advance(dt)
 		return
-	if state in ["menu","settings"]:
-		scenery.update_people(dt,car)
+	if state in ["menu","settings","tracks"]:
+		if not course.open_stage: scenery.update_people(dt,car)
 		return
 	if state == "finished": return
 	if state == "countdown":
@@ -315,6 +390,7 @@ func _physics_process(dt):
 	var racing = state == "racing"
 	if racing: elapsed += dt
 	controls.read(inputs,racing)
+	var before = Vector2(car.x,car.y)
 	var near = course.nearest(car.x,car.y)
 	surface = course.data.surfaces.air if car.airborne else course.surface(near)
 	var slope = Vector2.ZERO if car.airborne else course.gradient(car.x,car.y)
@@ -322,19 +398,34 @@ func _physics_process(dt):
 	course.collide(car)
 	var impact = course.vertical(car,dt)
 	landing_shake = maxf(landing_shake*exp(-6*dt),clampf(impact/150,0,1.5))
-	scenery.update_posts(dt,car)
-	scenery.update_people(dt,car)
+	if not course.open_stage:
+		scenery.update_posts(dt,car)
+		scenery.update_people(dt,car)
 	$Effects.update(dt,car,course,surface,inputs.handbrake)
 	pose(dt)
 	if racing:
 		ghost.record(elapsed-lap_start,car)
 		var after = course.nearest(car.x,car.y)
-		progress(after)
+		if course.open_stage: stage_progress(before,Vector2(car.x,car.y))
+		else: progress(after)
 		var forward = Vector2.from_angle(course.direction(int(after.x)))
 		var dot = Vector2(car.vx,car.vy).dot(forward)/maxf(1,car.speed)
 		wrong_way = wrong_way+dt if car.speed > 80 and dot < -0.5 else 0
 		if wrong_way > 1 and message_time <= 0: message("Falsche Richtung!",0.5)
 	if state != "finished": ui.race_hud(self)
+
+func stage_progress(before, after):
+	var gates = course.data.checkpoints
+	var target = int(gates[next_checkpoint]) if next_checkpoint < gates.size() else course.points.size()-1
+	if not course.crosses_gate(before,after,target): return
+	last_checkpoint = target
+	if next_checkpoint < gates.size():
+		next_checkpoint += 1
+		if next_checkpoint%10 == 0: message("Zwischenzeit   "+ui.time_text(elapsed),1.2)
+		return
+	laps.append(elapsed)
+	ghost.finish_lap(elapsed,car)
+	finish()
 
 func progress(near):
 	if near.y >= course.data.roadWidth: return
@@ -360,12 +451,18 @@ func finish():
 	state = "finished"
 	var fastest = laps.min()
 	var new_record = record("best_race") <= 0 or elapsed < record("best_race")
-	if new_record: save_data.set_value(car.spec.id,"best_race",elapsed)
+	if new_record: save_data.set_value(record_section(),"best_race",elapsed)
 	if record("best_lap") <= 0 or fastest < record("best_lap"):
-		save_data.set_value(car.spec.id,"best_lap",fastest)
+		save_data.set_value(record_section(),"best_lap",fastest)
 	message("",0)
 	persist()
 	var rows = PackedStringArray()
+	if course.open_stage:
+		var result = "Prüfungsbestzeit   "+ui.record_text(record("best_race"))
+		if new_record: result += "\nNeue Bestzeit!"
+		ui.set_hud(false)
+		ui.menu("ZIEL!",catalog.entries[course.id].title,[["drive","Erneut starten"],["tracks","Streckenauswahl"],["main","Hauptmenü"]],"Zeit   "+ui.time_text(elapsed)+"\n"+result)
+		return
 	for i in laps.size():
 		rows.append("Runde %d     %s%s" % [i+1,ui.time_text(laps[i]),"   ★" if laps[i] == fastest else ""])
 	rows.append("\nRekord Rennen   "+ui.record_text(record("best_race")))
@@ -402,7 +499,7 @@ func _process(dt):
 		camera.fov = 52
 		snap = true
 		return
-	if state in ["menu","settings"]:
+	if state in ["menu","settings","tracks"]:
 		orbit += 0.25*dt
 		var target = center+Vector3.UP*12*k
 		camera.position = target+Vector3(cos(orbit)*cos(0.27),sin(0.27),sin(orbit)*cos(0.27))*135*k
