@@ -100,5 +100,6 @@ write('course', { cars: CARS, views, surfaces: SURFACES, width: track.width, hei
   roadWidth: track.roadWidth, vergeWidth: track.vergeWidth, points: track.points.map(p => [p.x,p.y]),
   asphalt: track.asphaltAt, checkpoints: track.checkpoints, heights: encode(terrain.heights),
   grid: [terrain.x0,terrain.z0,terrain.nx,terrain.nz,TERRAIN.cell],
-  colliders: track.trees.map(t => [t.x,t.y,t.r * 0.8]).concat(world.gatePosts.concat(scenery.colliders).map(c => [c.x,c.y,c.r])),
+  treeCount: track.trees.length,
+  colliders: track.trees.map(t => [t.x,t.y,t.r * 0.096]).concat(world.gatePosts.concat(scenery.colliders).map(c => [c.x,c.y,c.r])),
   people: scenery.people, scenery: SCENERY, posts: POST });

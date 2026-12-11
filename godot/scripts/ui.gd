@@ -188,6 +188,14 @@ func race_hud(game):
 	rpm.value = 100*car.rpm/car.spec.maxRpm
 	rpm.modulate = Color.TOMATO if car.rpm > car.spec.shiftUpRpm-400 else Color.WHITE
 	surface.text = game.surface.name
+	var wear = car.damage.wheel_wear
+	var bent = maxf(maxf(wear[0],wear[1]),maxf(wear[2],wear[3])) >= 0.05
+	if car.damage.worst >= 0.025 or bent:
+		var condition = []
+		if car.damage.worst >= 0.025: condition.append("Karosserie %.0f cm" % (car.damage.worst*100))
+		if car.damage.engine_loss >= 0.05: condition.append("Motor −%.0f %%" % (car.damage.engine_loss*100))
+		if bent: condition.append("Fahrwerk")
+		surface.text += "\n"+" · ".join(condition)
 	map.car = car
 	map.ghost = game.ghost
 	map.checkpoint = game.next_checkpoint

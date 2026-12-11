@@ -19,7 +19,7 @@ const COUNTDOWN = 3.0
 const CAMERAS = ["Verfolger","Verfolger weit","Cockpit","Motorhaube"]
 const FOV = [62.0,62.0,72.0,66.0]
 const BOOST = [14.0,14.0,8.0,12.0]
-const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"],["tracks","Streckenauswahl"]]
+const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"],["tracks","Streckenauswahl"],["quit","Spiel beenden"]]
 const PAUSE = [["resume","Weiterfahren"],["drive","Neustart"],["settings","Einstellungen"],["main","Hauptmenü"]]
 const HELP = "↑ / W   Gas     ↓ / S   Bremsen und rückwärts\n← → / A D   Lenken     Leertaste   Handbremse\nC   Kamera     V halten   Rückblick     M   Ton\nQ / E   Schalten (Manuell)     R   Checkpoint     P / Esc   Pause\nGamepad   R2 / L2 Gas und Bremse · R1 / L1 Schalten · ✕ Handbremse\nKreuz ← → Kamera · ↓ Rückblick · ↑ Einstellungen"
 
@@ -38,6 +38,7 @@ var controls = Controls.new()
 var workshop
 var service
 var model: Node3D
+var bodywork
 var body: Node3D
 var wheels = []
 var pivots = []
@@ -131,6 +132,7 @@ func select_car(id):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	add_child(model)
 	body = model.find_child("Body")
+	bodywork = preload("res://damage/bodywork.gd").new()
 	steering = model.find_child("Steering")
 	wheels.clear()
 	pivots.clear()
@@ -197,6 +199,7 @@ func place_car(index):
 	pose(0)
 
 func reset_race():
+	car.damage.repair()
 	place_car(0 if course.open_stage else 3)
 	if not course.open_stage: scenery.reset()
 	ghost.start_lap()
@@ -278,6 +281,15 @@ func settings(selected = 0):
 
 func menu_action(id):
 	match id:
+		"quit":
+			if state != "menu": return
+			if OS.has_feature("web"):
+				var page = JavaScriptBridge.get_interface("document")
+				var notice = page.createElement("p")
+				notice.textContent = "Spiel beendet. Du kannst diesen Tab schließen."
+				notice.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#141d20;color:white;font:1.2rem system-ui;z-index:9999"
+				page.body.appendChild(notice)
+			get_tree().quit()
 		"drive": start_race()
 		"main": main_menu(1 if state == "garage" else (3 if state == "tracks" else 0))
 		"tracks": track_menu()
@@ -432,8 +444,7 @@ func _physics_process(dt):
 	var near = course.nearest(car.x,car.y)
 	surface = course.data.surfaces.air if car.airborne else course.surface(near)
 	var slope = Vector2.ZERO if car.airborne else course.gradient(car.x,car.y)
-	car.update(dt,inputs,surface,slope)
-	course.collide(car)
+	car.update(dt,inputs,surface,slope,course.collide)
 	var impact = course.vertical(car,dt)
 	landing_shake = maxf(landing_shake*exp(-6*dt),clampf(impact/150,0,1.5))
 	if not course.open_stage:
@@ -513,8 +524,10 @@ func pose(dt):
 	model.position = Vector3(car.x,car.z,car.y)
 	model.rotation = Vector3(car.ground_roll,-car.heading,car.ground_pitch)
 	body.rotation = Vector3(car.body_roll*1.6,0,car.body_pitch*1.6)
+	bodywork.update(body,car.damage,Car.SCALE)
 	for i in 4:
 		pivots[i].rotation.y = -car.steer_wheel[i]
+		pivots[i].rotation.x = car.damage.wheel_wear[i]*0.15*(-1 if i%2 else 1)
 		wheels[i].rotation.z -= car.wheel_omega[i]*dt
 	if steering: steering.rotation.x = car.steer_angle*car.spec.steeringRatio
 

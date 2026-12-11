@@ -11,6 +11,7 @@ const DIFF_STIFFNESS = 120.0
 const BRAKE_RAMP = 6.0
 const STOP_SPEED = 0.4
 
+var damage = preload("res://damage/crash.gd").new()
 var spec: Dictionary
 var x: float
 var y: float
@@ -115,11 +116,12 @@ func reset(point, angle):
 	wheel_load.fill(0)
 	wheel_slip.fill(0)
 
-func update(dt, inputs, surface, slope):
+func update(dt, inputs, surface, slope, collide = Callable()):
 	var count = maxi(1, ceili(dt * STEP_RATE))
 	spin_amount = 0
 	for i in count:
 		step(dt / count, inputs, surface, slope)
+		if collide.is_valid(): collide.call(self)
 	forward_speed = vx * cos(heading) + vy * sin(heading)
 	lateral_speed = -vx * sin(heading) + vy * cos(heading)
 
@@ -215,6 +217,7 @@ func drivetrain(h):
 			torque = drag
 	if engaged: rpm = clampf(signed_rpm, s.idleRpm, s.maxRpm)
 	else: rpm = lerpf(rpm, minf(target, s.maxRpm), 1-exp(-15*h))
+	if torque > 0: torque *= 1-damage.engine_loss
 	for i in 4:
 		wheel_torque[i] = torque * ratio * s.driveEfficiency * share[i]
 		inertia[i] = s.wheelInertia + (s.engineInertia * ratio * ratio * share[i] if engaged else 0.0)
@@ -273,7 +276,9 @@ func step(h, inputs, surface, slope):
 	steer_angle = move_toward(steer_angle, target, h * (s.steerReturn if returning else s.steerRate))
 	var tangent = tan(steer_angle)
 	for i in 2:
-		steer_wheel[i] = toe[i]+atan(s.wheelbase * tangent / (s.wheelbase - wheel_y[i] * tangent))
+		steer_wheel[i] = toe[i]+damage.alignment[i]+atan(s.wheelbase * tangent / (s.wheelbase - wheel_y[i] * tangent))
+
+	for i in range(2,4): steer_wheel[i] = toe[i]+damage.alignment[i]
 
 	# Pedale 0 … 1 (Tastatur liefert true/false); mit Automatik ist im Rückwärtsgang die Bremse das Gas
 	var gas = clampf(float(inputs.gas), 0, 1)
@@ -297,7 +302,7 @@ func step(h, inputs, surface, slope):
 		var vl = vxp*c + vyp*d
 		var vt = -vxp*d + vyp*c
 		var load_factor = clampf(1 - s.loadSensitivity * (wheel_load[i] / nominal_load - 1), 0.6, 1.2)
-		var grip = surface.mu * load_factor * wheel_load[i]
+		var grip = surface.mu * load_factor * wheel_load[i] * (1-0.52*damage.wheel_wear[i])
 		# Implizite Raddrehzahl mit lokal geschätzter Reifensteifigkeit.
 		var omega = wheel_omega[i]
 		tire_force(i, omega, vl, vt, grip)
@@ -307,6 +312,7 @@ func step(h, inputs, surface, slope):
 		var stiff = maxf(0, (tire_fx - fx0) / dw)
 		omega += h * (wheel_torque[i] - s.tireRadius * fx0) / (inertia[i] + h * s.tireRadius * stiff)
 		var braking = brake_level * s.brakeTorque * (s.brakeFront if i < 2 else 1 - s.brakeFront) / 2
+		braking *= 1-0.48*damage.wheel_wear[i]
 		if i >= 2 and inputs.handbrake: braking += s.handbrakeTorque / 2
 		wheel_omega[i] = move_toward(omega, 0, h * braking / inertia[i])
 		tire_force(i, wheel_omega[i], vl, vt, grip)
@@ -335,7 +341,3 @@ func step(h, inputs, surface, slope):
 	heading += yaw_rate * h
 	x += vx * h
 	y += vy * h
-
-func on_collision():
-	yaw_rate *= 0.5
-	wheel_omega.fill((vx*cos(heading) + vy*sin(heading)) / (SCALE * spec.tireRadius))

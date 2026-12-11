@@ -70,20 +70,3 @@ static func facet(s,a,b,c):
 	var normal = (c-a).cross(b-a).normalized()
 	for p in [a,b,c]:
 		vertex(s,p,normal,Color.WHITE.darkened(clampf(0.18-p.y*0.44,0,0.35)))
-
-## Äußere Baumgruppen haben geschlossene Kronen und einen gezackten Astumriss.
-static func distant_fir(rng):
-	var s = surface()
-	for tier in 8:
-		var h = 0.09+tier*0.111
-		var radius = 0.23*(1.0-h)
-		for j in 11:
-			var az = j*TAU/11+tier*2.4
-			var axis = Vector3(cos(az),0,sin(az))
-			var side = axis.cross(Vector3.UP)*radius*0.41
-			var end = axis*radius*rng.randf_range(0.86,1.11)+Vector3.UP*h
-			var color = Color("465743").lerp(Color("56664b"),rng.randf())
-			var n = (axis+Vector3.UP).normalized()
-			for p in [end-side,Vector3.UP*(h+0.22),end+side,end-side,end+side,end+axis*radius*0.21-Vector3.UP*0.04]:
-				vertex(s,p,n,color if p.y > h else color.darkened(0.15))
-	return finish(s)
