@@ -111,28 +111,24 @@ func build_road(original):
 func plant_verges(original):
 	var plants = Habitat.new()
 	add_child(plants)
-	plants.make_habitat_meshes()
-	for pair in [["pine","Teil30","Teil31"],["birch","Teil32","Teil33"]]:
-		plants.meshes[pair[0]+"_wood"] = original.get_node(pair[1]).multimesh.mesh
-		plants.meshes[pair[0]+"_crown"] = original.get_node(pair[2]).multimesh.mesh
+	plants.make_habitat_meshes(original)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 713
-	for i in 560:
+	for i in 1300:
 		var c = center(rng.randf()*length)
 		var spread = Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(12,115)
 		var p = c+Vector3(spread.x,0,spread.y)
 		if route.get_closest_point(p).distance_to(p) < 17: continue
 		var foot = vertex_at(p.x,p.z)
 		var h = rng.randf_range(5.5,15)
-		var kind = "birch" if i%7 == 0 else "pine"
+		var kind = "birke" if i%7 == 0 else ("fichte" if sin(p.x*0.05+p.z*0.08)>-0.3 else "kiefer")
 		var rot = Basis(Vector3.UP,rng.randf()*TAU)
-		plants.part(kind+"_wood",foot,Vector3.ONE*h,rot)
-		plants.part(kind+"_crown",foot,Vector3.ONE*h,rot)
+		plants.part(kind,foot,Vector3.ONE*h,rot)
 	for i in 1250:
 		var s = rng.randf()*length
 		var c = center(s)
 		var side = direction(s).cross(Vector3.UP)
-		var p = c+side*rng.randf_range(4.5,15)*(-1 if i%2 else 1)
+		var p = c+side*rng.randf_range(6.2,15)*(-1 if i%2 else 1)
 		var foot = vertex_at(p.x,p.z)
 		var kind = "rock%d" % (i%3) if i%8 == 0 else ("herbs" if i%3 else "grass")
 		plants.part(kind,foot,Vector3.ONE*rng.randf_range(0.35,1.4),Basis(Vector3.UP,rng.randf()*TAU))
@@ -144,7 +140,7 @@ func plant_verges(original):
 		for tree in 11:
 			var p = base+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(1,28)
 			var h = rng.randf_range(8,21)
-			plants.part("distant_fir",vertex_at(p.x,p.y),Vector3.ONE*h,Basis(Vector3.UP,rng.randf()*TAU))
+			plants.part("fichte_fern",vertex_at(p.x,p.y),Vector3.ONE*h,Basis(Vector3.UP,rng.randf()*TAU))
 	build_fences(plants)
 	plants.flush()
 

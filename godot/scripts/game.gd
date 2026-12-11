@@ -4,7 +4,9 @@ const Car = preload("res://scripts/car.gd")
 const Setup = preload("res://workshop/setup.gd")
 const ServiceMenu = preload("res://workshop/service_menu.gd")
 const MenuFilm = preload("res://menu/drift_film.tscn")
-const Workshop = preload("res://workshop/garage.tscn")
+const WORKSHOP_PATH = "res://workshop/garage.tscn"
+const Loader = preload("res://startup/packed_loader.gd")
+const GARAGE_SHOT_SECONDS = 2.25
 const StageCourse = preload("res://stages/stage_course.gd")
 const Landscape = preload("res://stages/landscape.gd")
 const Catalog = preload("res://stages/catalog.gd")
@@ -19,7 +21,7 @@ const COUNTDOWN = 3.0
 const CAMERAS = ["Verfolger","Verfolger weit","Cockpit","Motorhaube"]
 const FOV = [62.0,62.0,72.0,66.0]
 const BOOST = [14.0,14.0,8.0,12.0]
-const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"],["tracks","Streckenauswahl"]]
+const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"],["tracks","Streckenauswahl"],["quit","Spiel beenden"]]
 const PAUSE = [["resume","Weiterfahren"],["drive","Neustart"],["settings","Einstellungen"],["main","Hauptmenü"]]
 const HELP = "↑ / W   Gas     ↓ / S   Bremsen und rückwärts\n← → / A D   Lenken     Leertaste   Handbremse\nC   Kamera     V halten   Rückblick     M   Ton\nQ / E   Schalten (Manuell)     R   Checkpoint     P / Esc   Pause\nGamepad   R2 / L2 Gas und Bremse · R1 / L1 Schalten · ✕ Handbremse\nKreuz ← → Kamera · ↓ Rückblick · ↑ Einstellungen"
 
@@ -38,6 +40,7 @@ var controls = Controls.new()
 var workshop
 var service
 var model: Node3D
+var bodywork
 var body: Node3D
 var wheels = []
 var pivots = []
@@ -71,9 +74,11 @@ var looking_back = false
 var orbit = 0.0
 var orbit_pitch = 0.28
 var orbit_idle = 0.0
+var garage_shot = 0.0
 var shake_time = 0.0
 var landing_shake = 0.0
 var inputs = {"steer":0.0,"gas":0.0,"brake":0.0,"handbrake":false}
+@onready var iris = $Iris
 @onready var ui = $UI
 @onready var camera = $Camera
 
@@ -131,6 +136,7 @@ func select_car(id):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	add_child(model)
 	body = model.find_child("Body")
+	bodywork = preload("res://damage/bodywork.gd").new()
 	steering = model.find_child("Steering")
 	wheels.clear()
 	pivots.clear()
@@ -197,6 +203,7 @@ func place_car(index):
 	pose(0)
 
 func reset_race():
+	car.damage.repair()
 	place_car(0 if course.open_stage else 3)
 	if not course.open_stage: scenery.reset()
 	ghost.start_lap()
@@ -247,13 +254,36 @@ func start_race():
 	ui.race_hud(self)
 	message("3",1)
 
-func garage():
-	state = "garage"
+func enter_garage():
 	if not workshop:
-		workshop = Workshop.instantiate()
+		await garage_progress("Werkstatt laden …",0)
+		var packed = await Loader.fetch(get_tree(),WORKSHOP_PATH,garage_resource_progress)
+		if not packed:
+			message("Die Garage konnte nicht geladen werden.",4)
+			return
+		workshop = packed.instantiate()
+		workshop.staged_build = true
 		workshop.position = Vector3(-2000,0,-2000)
 		workshop.scale = Vector3.ONE*Car.SCALE
 		add_child(workshop)
+		await workshop.build(garage_progress)
+		await garage_progress("Fahrzeug auf die Hebebühne stellen …",0.97)
+	orbit = 0.88
+	orbit_pitch = 0.28
+	orbit_idle = 0
+	garage_shot = GARAGE_SHOT_SECONDS
+	show_garage()
+	update_garage_camera(0)
+	if iris.feedback.visible: await garage_progress("Garage bereit",1)
+
+func garage_resource_progress(fraction):
+	iris.progress.value = maxf(iris.progress.value,0.42*fraction)
+
+func garage_progress(status, fraction):
+	await iris.report("Garage",status,fraction)
+
+func show_garage():
+	state = "garage"
 	workshop.show()
 	$Track.hide()
 	if landscape: landscape.hide()
@@ -277,27 +307,38 @@ func settings(selected = 0):
 		"Lenkhilfe: Das Auto lenkt im Drift selbst gegen.\nGeisterauto: Ein durchsichtiges Auto fährt deine\nBestrunde mit diesem Auto nach.\nSchaltung Manuell: Q / E bzw. L1 / R1 am Gamepad.\n← → oder Enter zum Umschalten.",selected)
 
 func menu_action(id):
+	if iris.busy: return
 	match id:
-		"drive": start_race()
-		"main": main_menu(1 if state == "garage" else (3 if state == "tracks" else 0))
-		"tracks": track_menu()
-		"garage":
-			orbit = 0.88
-			orbit_pitch = 0.28
-			orbit_idle = 0
-			garage()
+		"quit":
+			if state != "menu": return
+			if OS.has_feature("web"):
+				var page = JavaScriptBridge.get_interface("document")
+				var notice = page.createElement("p")
+				notice.textContent = "Spiel beendet. Du kannst diesen Tab schließen."
+				notice.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#141d20;color:white;font:1.2rem system-ui;z-index:9999"
+				page.body.appendChild(notice)
+			get_tree().quit()
+		"drive": await iris.travel(start_race)
+		"main":
+			var selected = 1 if state == "garage" else (3 if state == "tracks" else 0)
+			await iris.travel(main_menu.bind(selected))
+		"tracks":
+			if state == "menu": await iris.travel(track_menu)
+			else: track_menu()
+		"garage": await iris.travel(enter_garage)
 		"switch":
 			select_car("compact" if car.spec.id == "groupB" else "groupB")
 			save_data.set_value("garage","car",car.spec.id)
 			persist()
 			reset_race()
-			garage()
+			show_garage()
 		"settings":
 			settings_parent = state
-			settings()
+			if state == "menu": await iris.travel(settings)
+			else: settings()
 		"back":
 			if settings_parent == "paused": pause_menu(2)
-			else: main_menu(2)
+			else: await iris.travel(main_menu.bind(2))
 		"toggle":
 			car.steer_assist = not car.steer_assist
 			save_data.set_value("settings","assist",car.steer_assist)
@@ -321,10 +362,16 @@ func menu_action(id):
 			if state == "garage": service.action(id)
 			elif state == "tracks" and id.begins_with("stage/"):
 				var track_id = id.get_slice("/",1)
-				select_course(track_id)
-				save_data.set_value("rennen","strecke",track_id)
-				persist()
-				start_race()
+				await iris.travel(start_stage.bind(track_id))
+
+func start_stage(track_id):
+	await select_course(track_id,stage_feedback)
+	save_data.set_value("rennen","strecke",track_id)
+	persist()
+	start_race()
+
+func stage_feedback(caption, point, total):
+	await iris.report(catalog.entries[course.id].title,caption+" aufbauen …",float(point)/total)
 
 func persist():
 	if save_data.save(save_path) == OK: return true
@@ -339,11 +386,14 @@ func record_section():
 
 func _input(event):
 	if not is_node_ready(): return
+	var stick_step = controls.track(event)
+	if iris.busy:
+		get_viewport().set_input_as_handled()
+		return
 	if state == "garage" and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT and not ui.panel.get_global_rect().has_point(event.position):
 		orbit += event.relative.x*0.007
 		orbit_pitch = clampf(orbit_pitch+event.relative.y*0.007,0.06,0.48)
 		orbit_idle = 0
-	var stick_step = controls.track(event)
 	var in_menu = state not in ["countdown","racing"]
 	if stick_step != KEY_NONE and in_menu:
 		handle_key(stick_step)
@@ -377,6 +427,7 @@ func shift(dir):
 	else: car.shift(dir)
 
 func handle_key(key):
+	if iris.busy: return
 	if key == KEY_M:
 		$Sound.muted = not $Sound.muted
 		message("Ton aus" if $Sound.muted else "Ton an",0.8)
@@ -393,7 +444,7 @@ func handle_key(key):
 			pause_menu()
 	elif state == "settings" and key == KEY_ESCAPE: menu_action("back")
 	elif state == "settings" and ui.selected < 3 and key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]: ui.confirm()
-	elif state == "tracks" and key == KEY_ESCAPE: main_menu(3)
+	elif state == "tracks" and key == KEY_ESCAPE: menu_action("main")
 	elif state in ["menu","paused","finished","settings","tracks"]:
 		if key in [KEY_UP,KEY_W]: ui.select(ui.selected-1)
 		elif key in [KEY_DOWN,KEY_S]: ui.select(ui.selected+1)
@@ -407,6 +458,7 @@ func message(text, seconds):
 	message_time = seconds
 
 func _physics_process(dt):
+	if iris.busy: return
 	if state == "paused" or (state == "settings" and settings_parent == "paused"): return
 	if message_time > 0:
 		message_time -= dt
@@ -432,8 +484,7 @@ func _physics_process(dt):
 	var near = course.nearest(car.x,car.y)
 	surface = course.data.surfaces.air if car.airborne else course.surface(near)
 	var slope = Vector2.ZERO if car.airborne else course.gradient(car.x,car.y)
-	car.update(dt,inputs,surface,slope)
-	course.collide(car)
+	car.update(dt,inputs,surface,slope,course.collide)
 	var impact = course.vertical(car,dt)
 	landing_shake = maxf(landing_shake*exp(-6*dt),clampf(impact/150,0,1.5))
 	if not course.open_stage:
@@ -513,12 +564,15 @@ func pose(dt):
 	model.position = Vector3(car.x,car.z,car.y)
 	model.rotation = Vector3(car.ground_roll,-car.heading,car.ground_pitch)
 	body.rotation = Vector3(car.body_roll*1.6,0,car.body_pitch*1.6)
+	bodywork.update(body,car.damage,Car.SCALE)
 	for i in 4:
 		pivots[i].rotation.y = -car.steer_wheel[i]
+		pivots[i].rotation.x = car.damage.wheel_wear[i]*0.15*(-1 if i%2 else 1)
 		wheels[i].rotation.z -= car.wheel_omega[i]*dt
 	if steering: steering.rotation.x = car.steer_angle*car.spec.steeringRatio
 
 func _process(dt):
+	if iris.switching: return
 	var testing = state == "garage" and service.bench.running
 	$Sound.synthesize(service.bench.motor if testing else car,testing or state in ["countdown","racing","finished"],dt)
 	if state == "paused" or (state == "settings" and settings_parent == "paused"): return
@@ -529,16 +583,7 @@ func _process(dt):
 	var k = car.spec.cameraScale
 	var center = model.position
 	if state == "garage":
-		orbit_idle += dt
-		if orbit_idle >= 5 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): orbit += 0.085*dt
-		var distance = 6.8*Car.SCALE
-		var eye = Vector3(cos(orbit)*cos(orbit_pitch),sin(orbit_pitch),sin(orbit)*cos(orbit_pitch))
-		var target = center+Vector3.UP*0.68*Car.SCALE
-		camera.position = target+eye*distance
-		var across = Vector3(-sin(orbit),0,cos(orbit))
-		camera.look_at(target+across*1.35*Car.SCALE)
-		camera.fov = 52
-		snap = true
+		update_garage_camera(0.0 if iris.busy and iris.aperture == 0 else dt)
 		return
 	if state in ["settings","tracks"]:
 		orbit += 0.25*dt
@@ -581,3 +626,21 @@ func _process(dt):
 		camera.position.y += landing_shake*sin(shake_time*47)
 		camera.look_at(cam_target)
 	snap = false
+
+func update_garage_camera(dt):
+	# Vom tieferen Blick auf die Fahrzeugfront in einem Bogen zur frei drehbaren Werkstattansicht.
+	garage_shot = maxf(0,garage_shot-dt)
+	var intro = smoothstep(0,1,garage_shot/GARAGE_SHOT_SECONDS)
+	if garage_shot == 0:
+		orbit_idle += dt
+		if orbit_idle >= 5 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): orbit += 0.085*dt
+	var azimuth = orbit-0.58*intro
+	var pitch = orbit_pitch-0.12*intro
+	var distance = (6.8+1.6*intro)*Car.SCALE
+	var eye = Vector3(cos(azimuth)*cos(pitch),sin(pitch),sin(azimuth)*cos(pitch))
+	var target = model.position+Vector3.UP*(0.68+0.12*intro)*Car.SCALE
+	camera.position = target+eye*distance
+	var across = Vector3(-sin(azimuth),0,cos(azimuth))
+	camera.look_at(target+across*(1.35-0.38*intro)*Car.SCALE)
+	camera.fov = 52+4*intro
+	snap = true

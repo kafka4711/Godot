@@ -4,6 +4,12 @@ Rallye 3D ist ein natives Godot-Spiel (GDScript). **Weiterentwickelt wird nur no
 
 Im Hauptmenü driftet der Gruppe-B-Wagen in Zeitlupe über die Schieferkehre, einen eigens entworfenen, rund 200 Meter langen Schotterkurs. Der Menüfahrer bremst vor der Kehre an, zieht kurz die Handbremse und lenkt gegen, sobald das Heck ausbricht. Reifenkräfte, Raddrehzahlen und Lastwechsel berechnet dieselbe Physik wie im Rennen. [Sechs Sekunden aus dem Hauptmenü ansehen](docs/menue-schieferkehre.webp)
 
+Beim Wechsel zwischen Hauptmenü, Garage und Rennen schließt und öffnet sich eine siebenblättrige Iris. Beim ersten Garagenbesuch zeigt ein Ladebildschirm den Aufbau der Werkstatt. Die Kamera fährt anschließend in einem kurzen Bogen zur Hebebühne. [Garageneinfahrt ansehen](docs/garageneinfahrt.webp)
+
+Auf dem Rundkurs wachsen Fichten, Kiefern und Birken in unterschiedlich dichten Beständen. Am Pikes Peak dünnt der Bergwald an der Baumgrenze aus, Maryhill behält seine offenen Wiesen. In der Nähe bestehen die Bäume aus Stämmen, Ästen und Zweigflächen. Für die Ferne erzeugt `tools/godot/bake_forest_lod.gd` Ansichten derselben Modelle. Die Baumtexturen, Fernansichten und Grashalme sind prozedurale Eigenwerke unter der Projektlizenz.
+
+Bei einem Unfall berechnet die Godot-Fassung den Impuls am Kontaktpunkt aus Masse, Trägheitsmoment und Anfahrwinkel. Die aufgenommene Energie staucht die getroffene Karosseriezone. Fronttreffer können Motorleistung kosten, Treffer am Rad verändern Spur, Grip und Bremswirkung. Harte Landungen belasten das Fahrwerk. Der Checkpoint-Reset erhält Schäden, ein neues Rennen beginnt mit repariertem Fahrzeug. Die Steifigkeiten und Schadensgrenzen sind Spielparameter. [Karosserien vor und nach einem versetzten Fronttreffer](docs/aufprallvergleich.webp)
+
 Wähle zwischen drei Runden auf der Schotterpiste, einem kurzen Asphaltanstieg auf den Maryhill Loops und der klassischen Schotterfahrt zum Gipfel des Pikes Peak.
 
 ## Mit Godot spielen

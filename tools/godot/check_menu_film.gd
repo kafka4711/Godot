@@ -34,12 +34,12 @@ func run():
 	check(film.hero.position.distance_to(pose) > 0.01,"Flüssige Bewegung auch zwischen zwei Physikschritten")
 	check_laps(film)
 	for action in ["settings","garage","tracks"]:
-		game.menu_action(action)
+		await game.menu_action(action)
 		check(not film.visible and root.get_camera_3d() == game.camera,"Spielkamera aktiv · "+action)
-		game.menu_action("main")
+		await game.menu_action("main")
 		check(film.visible and root.get_camera_3d() == film.lens,"Zurück zur Filmkamera · "+action)
+	await game.menu_action("drive")
 	var stopped = film.clock
-	game.menu_action("drive")
 	game.get_node("Sound").muted = true
 	game._process(0.016)
 	check(not film.visible and stopped == film.clock and game.state == "countdown"

@@ -137,8 +137,7 @@ func check_track_features():
 	var surface = course.surface(Vector2(0,200))
 	check(surface.name == "Wiese" and surface.roll > course.data.surfaces.road.roll,"Rollwiderstand abseits der Piste")
 	var tree = course.data.colliders[0]
-	car.x = tree[0]+tree[2]+car.spec.radius-1
-	car.y = tree[1]
+	car.reset(Vector2(tree[0]+tree[2]+car.spec.length/2-1,tree[1]),PI)
 	car.vx = -50
 	course.collide(car)
 	check(car.vx > 0,"Baumkontakt lenkt das Auto ab")
@@ -197,20 +196,24 @@ func run():
 	await create_timer(0.15).timeout
 	tap(KEY_DOWN)
 	tap(KEY_ENTER)
+	await game.iris.finished
 	check(game.state == "garage","Garage über Hauptmenü")
 	tap(KEY_RIGHT)
 	check(game.car.spec.id == "compact","Fahrzeugwechsel")
 	tap(KEY_ESCAPE)
+	await game.iris.finished
 	pad_tap(JOY_BUTTON_DPAD_UP)
 	axis(JOY_AXIS_LEFT_Y,1.0)
 	axis(JOY_AXIS_LEFT_Y,0.0)
 	var stick_menu = game.ui.selected == 1
 	pad_tap(JOY_BUTTON_A)
+	await game.iris.finished
 	var pad_garage = game.state == "garage"
 	pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	var pad_car = game.car.spec.id == "compact"
 	pad_tap(JOY_BUTTON_B)
+	await game.iris.finished
 	check(stick_menu and pad_garage and pad_car and game.state == "menu","Gamepad im Menü: Kreuz, Stick, ✕ und ○")
 	game.start_race()
 	tap(KEY_P)

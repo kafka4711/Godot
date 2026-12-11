@@ -20,7 +20,7 @@ func open_game():
 	root.add_child(game)
 	game.set_process(false)
 	game.set_physics_process(false)
-	game.menu_action("garage")
+	await game.menu_action("garage")
 
 func complete(bench, dt):
 	for i in ceili(120/dt):
@@ -59,7 +59,7 @@ func dynamics(base):
 	check(locked.wheel_torque[1] > open.wheel_torque[1] and locked.wheel_torque[0] < open.wheel_torque[0],"Differentialsperre verteilt Antriebsmoment um")
 
 func run():
-	open_game()
+	await open_game()
 	var gi = game.workshop.get_node("Raumlicht")
 	var bindings = gi.light_data.get_user_count()
 	var bound = 0
@@ -136,7 +136,7 @@ func run():
 		check(short_axle.peak_torque.y > factory.peak_torque.y and short_axle.elapsed < factory.elapsed,"%s · kürzere Achse erhöht Rollenmoment und verkürzt den Hochlauf" % car_base.name)
 	check(Setup.clean(base,{"brakeFront":999,"toeRear":"kaputt","xyz":3}) == {"brakeFront":8},"Ungültige Spielstandwerte werden begrenzt oder ignoriert")
 	game.free()
-	open_game()
+	await open_game()
 	check(game.car.spec.springFront == base.springFront+4000,"Abstimmung aus Spielstand nach Neustart geladen")
 	game.menu_action("setup")
 	game.menu_action("standard")
