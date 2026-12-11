@@ -37,6 +37,8 @@ func start_once(track: String) -> bool:
 			if not saw_loading or not saw_complete or not game.can_process(): break
 			if game.state != "menu" or game.course.id != track: break
 			game.handle_key(KEY_ENTER)
+			await game.iris.finished
+			await process_frame
 			if game.state != "countdown": break
 			print("OK  Ladebildschirm, Spielstand und Rennstart · ",track)
 			return true

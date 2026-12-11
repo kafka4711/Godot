@@ -9,6 +9,7 @@ const SCALE = 10.5
 const DECK = 0.76
 @export var environment: Environment
 @export var light_data: LightmapGIData
+var staged_build = false
 var materials = {}
 var batches = {}
 var shapes = {}
@@ -64,6 +65,9 @@ func glow(id, color, energy):
 	materials[id] = m
 
 func _ready():
+	if not staged_build: build()
+
+func build(feedback = Callable()):
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		environment.ssao_enabled = true
 		environment.ssr_enabled = true
@@ -101,14 +105,17 @@ func _ready():
 	materials.glas.shader = Glass
 	materials.glas.set_shader_parameter("room_origin",global_position)
 	glow("lampe","#fff3d4",2.0)
+	if feedback.is_valid(): await feedback.call("Gebäude und Hebebühne aufbauen …",0.48)
 	shell()
 	lift()
+	if feedback.is_valid(): await feedback.call("Werkzeug und Prüfstand einrichten …",0.60)
 	trolley(Vector3(1.74,0,-2.52))
 	bench()
 	services()
 	compressor(Vector3(-7.48,0,-4.45))
 	storage()
 	fixtures()
+	if feedback.is_valid(): await feedback.call("Werkstattmodelle zusammenfügen …",0.76)
 	for key in batches:
 		var pieces = key.split(":")
 		if key in ["box:beton","box:kalk","box:sockel","box:riffel"]:
@@ -127,6 +134,7 @@ func _ready():
 		if pieces[1] == "glas": node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 	batches.clear()
+	if feedback.is_valid(): await feedback.call("Beleuchtung vorbereiten …",0.90)
 	install_lighting()
 	var gi = LightmapGI.new()
 	gi.name = "Raumlicht"

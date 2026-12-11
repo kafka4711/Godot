@@ -25,8 +25,8 @@ func capture():
 	game.set_physics_process(false)
 	var failed = false
 	for sample in SAMPLES:
-		game.menu_action("tracks")
-		game.menu_action("stage/"+sample[0])
+		await game.menu_action("tracks")
+		await game.menu_action("stage/"+sample[0])
 		game.state = "racing"
 		game.place_car(roundi((game.course.points.size()-1)*sample[1]))
 		game.message("",0)
