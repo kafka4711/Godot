@@ -20,6 +20,9 @@ func run():
 	var film = game.menu_film
 	check(root.get_camera_3d() == film.lens and film.hero.scene_file_path == "res://assets/groupB.scn"
 		and game.car.spec.id == "compact","Filmkamera zeigt Gruppe B bei gewähltem Kompaktwagen")
+	game._process(1.0/60)
+	check(game.get_node("Sound").current_id == "groupB" and game.get_node("Sound").playing,
+		"Der Menüfilm verwendet den Motor des sichtbaren Driftwagens")
 	var initial_clock = film.clock
 	var initial_position = film.hero.position
 	var initial_world_time = Engine.time_scale

@@ -104,6 +104,10 @@ func run():
 	game.menu_action("dyno")
 	game.menu_action("run")
 	game._physics_process(1.0/60)
+	game._process(0.1)
+	var sound = game.get_node("Sound")
+	check(sound.current_id == "compact" and sound.load_amount > 0.1 and sound.rpm > game.car.rpm,
+		"Prüfstand gibt Drehzahl und Last der laufenden Messung an den Kompaktmotor")
 	game.handle_key(KEY_ESCAPE)
 	check(not game.service.bench.running and game.service.last_runs.is_empty(),"Abgebrochener Lauf wird nicht als Vergleich gespeichert")
 	game.menu_action("switch")
