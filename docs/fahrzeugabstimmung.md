@@ -7,7 +7,7 @@ Peugeot Sport liefert für den 208 Rally4 unterschiedliche Asphalt- und Schotter
 | Baugruppe | Übliche Vorbereitung und Zweck | Umsetzung in der Werkstatt |
 |---|---|---|
 | Federung | Federn, Stabilisatoren und Fahrzeughöhe auf Belag, Bodenfreiheit und Lastwechsel abstimmen | Radfederrate und Wankstabilisator je Achse |
-| Dämpfer | Zug- und Druckstufe auf Aufbau- und Radbewegung abstimmen | Ein gemeinsames Dämpfungsmaß für Wanken und Nicken |
+| Dämpfer | Zug- und Druckstufe auf Aufbau- und Radbewegung abstimmen | Ein Dämpfungsmaß für die vier Radaufhängungen. Jeder Dämpfer reagiert auf die lokale Ein- und Ausfedergeschwindigkeit |
 | Achsgeometrie | Spur und Sturz beeinflussen Einlenken, Seitenführung und Reifenbelastung | Spur je Achse in Grad je Rad, positive Werte bedeuten Vorspur |
 | Bremsen | Bremsbalance an Haftung und dynamische Achslasten anpassen | Vorderachsanteil in Prozent, restliches Moment an der Hinterachse |
 | Kraftübertragung | Übersetzung je nach Beschleunigungsbedarf und längster Geraden wählen. Differenziale bestimmen, wie viel Drehzahlausgleich möglich ist | Achsübersetzung und Sperrwirkung an den angetriebenen Achsen, beim Allradler zusätzlich zwischen den Achsen |

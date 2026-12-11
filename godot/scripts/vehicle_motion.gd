@@ -2,8 +2,8 @@ extends RefCounted
 ## Die Simulation liefert feste Zeitschritte. Modell und Kamera zeigen denselben Zwischenstand.
 class Sample:
 	var position: Vector3
-	var ground: Vector3
-	var body: Vector3
+	var orientation: Vector3
+	var suspension: Vector4
 	var steer: Vector4
 	var camber: Vector4
 	var handwheel: float
@@ -13,9 +13,9 @@ class Sample:
 
 	func read(car, impact):
 		position = Vector3(car.x,car.z,car.y)
-		ground = Vector3(car.ground_roll,-car.heading,car.ground_pitch)
-		body = Vector3(car.body_roll*1.6,0,car.body_pitch*1.6)
+		orientation = Vector3(car.body_roll,-car.heading,car.body_pitch)
 		for i in 4:
+			suspension[i] = car.spec.wheelRadius+car.travel[i]*car.SCALE
 			steer[i] = -car.steer_wheel[i]
 			camber[i] = car.damage.wheel_wear[i]*0.15*(-1 if i%2 else 1)
 		handwheel = car.steer_angle*car.spec.steeringRatio
@@ -55,13 +55,14 @@ func draw(game, blend):
 	# Nach einer Pause darf der Bruchteil innerhalb desselben Physikschritts nicht zurücklaufen.
 	fraction = maxf(fraction,clampf(blend,0.0,1.0))
 	game.model.position = previous.position.lerp(current.position,fraction)
-	var ground = previous.ground.lerp(current.ground,fraction)
-	ground.y = lerp_angle(previous.ground.y,current.ground.y,fraction)
-	game.model.rotation = ground
-	game.body.rotation = previous.body.lerp(current.body,fraction)
+	var orientation = previous.orientation.lerp(current.orientation,fraction)
+	orientation.y = lerp_angle(previous.orientation.y,current.orientation.y,fraction)
+	game.model.rotation = orientation
+	var suspension = previous.suspension.lerp(current.suspension,fraction)
 	var steer = previous.steer.lerp(current.steer,fraction)
 	var camber = previous.camber.lerp(current.camber,fraction)
 	for i in 4:
+		game.pivots[i].position.y = suspension[i]
 		game.pivots[i].rotation.y = steer[i]
 		game.pivots[i].rotation.x = camber[i]
 		# Der vorzeichenbehaftete Drehweg bleibt auch über eine halbe Umdrehung hinaus eindeutig.

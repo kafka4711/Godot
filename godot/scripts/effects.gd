@@ -43,19 +43,24 @@ func clear():
 	skids.visible_instance_count = 0
 	clouds.visible_instance_count = 0
 
-func update(dt, car, course, surface, handbrake):
+func update(dt, car, handbrake):
 	var current = PackedVector3Array()
 	var drifting = absf(car.lateral_speed) > 4*car.SCALE or (car.spin_amount > 0.2 and car.speed > 10 and car.speed < 15*car.SCALE) or (handbrake and car.speed > 60)
-	var amount = float(drifting) + car.speed/car.spec.maxSpeed * (0.7 if surface.name == "Schotter" else 0.35)
-	var emit = surface.dust != null and randf() < amount
 	if not car.airborne:
 		var front = Vector2.from_angle(car.heading)
 		for i in 2:
-			var side = (-0.5 if i == 0 else 0.5)*car.spec.visualTrack
-			var w = Vector2(car.x,car.y) - front*car.spec.cgToRear*car.SCALE + front.orthogonal()*side
-			var pos = Vector3(w.x,course.height_at(w.x,w.y),w.y)
+			var wheel = i+2
+			if car.wheel_load[wheel] <= 0:
+				current.append(Vector3.INF)
+				continue
+			var surface = car.wheel_surface[wheel]
+			var amount = float(drifting)+car.speed/car.spec.maxSpeed*(0.7 if surface.name == "Schotter" else 0.35)
+			var emit = surface.dust != null and randf() < amount
+			var right = Vector2(-front.y,front.x)
+			var w = Vector2(car.x,car.y)+(front*car.wheel_x[wheel]+right*car.wheel_y[wheel])*car.SCALE
+			var pos = Vector3(w.x,car.road_height[wheel]*car.SCALE,w.y)
 			current.append(pos)
-			if drifting and prior.size() == 2 and surface.skid:
+			if drifting and prior.size() == 2 and prior[i].is_finite() and surface.skid:
 				add_mark(prior[i],pos,Color(surface.skid))
 			if emit and particles.size() < DUST_LIMIT:
 				var life = randf_range(0.7,1.5)

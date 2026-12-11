@@ -7,11 +7,24 @@ var open_stage = false
 var points = PackedVector2Array()
 var heights: PackedFloat32Array
 var obstacles = {}
+var surface_cells = {}
 const BUCKET = 128.0
 
 func _init(load_circuit = true):
 	if not load_circuit: return
 	for p in data.points: points.append(Vector2(p[0], p[1]))
+	# Nur Segmente in Reichweite eines Straßenrands in den räumlichen Index aufnehmen.
+	var margin = Vector2.ONE*(data.roadWidth/2+data.vergeWidth)
+	for i in points.size():
+		var a = points[i]
+		var b = points[(i+1)%points.size()]
+		var lo = Vector2i(((a.min(b)-margin)/BUCKET).floor())
+		var hi = Vector2i(((a.max(b)+margin)/BUCKET).floor())
+		for col in range(lo.x,hi.x+1):
+			for row in range(lo.y,hi.y+1):
+				var key = Vector2i(col,row)
+				if not surface_cells.has(key): surface_cells[key] = []
+				surface_cells[key].append(i)
 	heights = Marshalls.base64_to_raw(data.heights).to_float32_array()
 	# Nur Hindernisse aus den benachbarten Rasterzellen auf Kollision prüfen.
 	for i in data.colliders.size():
@@ -25,13 +38,22 @@ func add_obstacle(c,height = INF):
 	obstacles[cell].append(Vector4(c.x,c.y,c.z,height))
 
 func height_at(x, y):
+	return ground_at(x,y).y
+
+## Steigung in Welt-X, Höhe in Streckeneinheiten, Steigung in Welt-Z.
+func ground_at(x, y):
 	var g = data.grid
 	var fx = clampf((x-g[0])/g[4], 0, g[2]-0.000001)
 	var fy = clampf((y-g[1])/g[4], 0, g[3]-0.000001)
 	var row = int(g[2]) + 1
 	var i = floori(fy)*row + floori(fx)
 	var tx = fx - floor(fx)
-	return lerpf(lerpf(heights[i], heights[i+1], tx), lerpf(heights[i+row], heights[i+row+1], tx), fy-floor(fy))
+	var ty = fy-floor(fy)
+	var a = heights[i]
+	var b = heights[i+1]
+	var c = heights[i+row]
+	var d = heights[i+row+1]
+	return Vector3(lerpf(b-a,d-c,ty)/g[4],lerpf(lerpf(a,b,tx),lerpf(c,d,tx),ty),lerpf(c-a,d-b,tx)/g[4])
 
 func gradient(x, y):
 	var e = data.grid[4] * 0.5
@@ -55,6 +77,20 @@ func surface(near):
 	var half = data.roadWidth / 2
 	if near.y < half: return data.surfaces.asphalt if data.asphalt[int(near.x)] else data.surfaces.road
 	return data.surfaces.verge if near.y < half + data.vergeWidth else data.surfaces.grass
+
+func surface_at_wheel(pos):
+	var cell = Vector2i((pos/BUCKET).floor())
+	if not surface_cells.has(cell): return data.surfaces.grass
+	var best = INF
+	var index = 0
+	for i in surface_cells[cell]:
+		var a = points[i]
+		var b = points[(i+1)%points.size()]
+		var d = pos.distance_squared_to(Geometry2D.get_closest_point_to_segment(pos,a,b))
+		if d < best:
+			index = i
+			best = d
+	return surface(Vector2(index,sqrt(best)))
 
 func collide(car):
 	var center = Vector2i(floori(car.x/BUCKET), floori(car.y/BUCKET))
@@ -117,41 +153,3 @@ func circle_contact(car, obstacle):
 	car.x += correction.x
 	car.y += correction.y
 	car.damage.contact(car,point,normal)
-
-func align_car(car):
-	var slope = gradient(car.x, car.y)
-	var front = Vector2.from_angle(car.heading)
-	car.ground_pitch = atan(slope.dot(front))
-	car.ground_roll = -atan(slope.dot(front.orthogonal()))
-
-func vertical(car, dt):
-	var ground = height_at(car.x, car.y)
-	var gravity = car.G * car.SCALE
-	var impact = 0.0
-	if car.airborne:
-		car.vz -= gravity*dt
-		car.z += car.vz*dt
-		if car.z <= ground:
-			var slope = gradient(car.x,car.y)
-			impact = maxf(0,(Vector2(car.vx,car.vy).dot(slope)-car.vz)/sqrt(1+slope.length_squared()))
-			car.damage.land(car,impact/car.SCALE)
-			car.z = ground
-			car.vz = 0
-			car.airborne = false
-			var loss = clampf(impact/2000, 0, 0.15)
-			car.vx *= 1-loss
-			car.vy *= 1-loss
-	else:
-		var span = data.grid[4] * 2
-		if car.speed > 1:
-			var offset = Vector2(car.vx, car.vy) * (span/car.speed)
-			var ahead = height_at(car.x+offset.x, car.y+offset.y)
-			var behind = height_at(car.x-offset.x, car.y-offset.y)
-			var curvature = (ahead - 2*ground + behind)/(span*span)
-			if -curvature*car.speed*car.speed > gravity:
-				car.airborne = true
-				car.vz = (ahead-behind)*car.speed/(2*span)
-		if not car.airborne: car.vz = (ground-car.z)/dt
-		car.z = ground
-	if not car.airborne: align_car(car)
-	return impact

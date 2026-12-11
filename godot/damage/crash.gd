@@ -95,12 +95,11 @@ func crush(car, point, normal, energy):
 		alignment[j] = clampf(alignment[j]+wear*(normal.y*0.20-signf(wheel.y)*normal.x*0.12),-0.18,0.18)
 	revision += 1
 
-func land(car, normal_speed):
-	# Ein Teil der vertikalen Energie wird vom Federweg aufgenommen, erst danach setzt der Anschlag auf.
-	var bottom_speed = sqrt(2*car.G*4.0*0.23)
-	var excess = maxf(0,normal_speed*normal_speed-bottom_speed*bottom_speed)
+func land_wheel(car, wheel, normal_speed):
+	# Der nutzbare Federweg nimmt einen Teil der vertikalen Aufprallenergie auf.
+	var stroke = car.spec.bumpTravel+car.spec.droopTravel
+	var excess = maxf(0,normal_speed*normal_speed-2*car.G*4.0*stroke)
 	if excess == 0: return
-	for i in 4:
-		var share = clampf(car.wheel_load[i]/car.nominal_load,0.4,1.8)
-		wheel_wear[i] = minf(1,wheel_wear[i]+excess*share/240.0)
+	var share = clampf(car.wheel_load[wheel]/car.nominal_load,0.0,1.8)
+	wheel_wear[wheel] = minf(1,wheel_wear[wheel]+excess*share/240.0)
 	revision += 1

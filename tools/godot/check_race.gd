@@ -137,6 +137,7 @@ func check_track_features():
 	var surface = course.surface(Vector2(0,200))
 	check(surface.name == "Wiese" and surface.roll > course.data.surfaces.road.roll,"Rollwiderstand abseits der Piste")
 	var tree = course.data.colliders[0]
+	car.damage.repair()
 	car.reset(Vector2(tree[0]+tree[2]+car.spec.length/2-1,tree[1]),PI)
 	car.vx = -50
 	course.collide(car)
@@ -165,23 +166,19 @@ func check_track_features():
 	game.message("",0)
 	for i in 70: game._physics_process(DT)
 	check(game.wrong_way > 1 and game.ui.notice.text == "Falsche Richtung!","Falschfahrwarnung")
+	# Das Auto mit definierter Vertikalgeschwindigkeit freigeben, dann über den
+	# regulären Rennschritt Flug, Wiederkontakt und Ausschwingen beobachten.
+	game.place_car(3)
+	car.vz = 4*car.SCALE
 	var jumped = false
-	for i in course.points.size():
-		game.place_car(i)
-		forward = Vector2.from_angle(car.heading)
-		car.vx = forward.x*420
-		car.vy = forward.y*420
-		course.vertical(car,DT)
-		if car.airborne:
-			jumped = true
-			break
-	check(jumped,"Abheben an einer Kuppe")
-	for i in 240:
-		if not car.airborne: break
-		car.x += car.vx*DT
-		car.y += car.vy*DT
-		course.vertical(car,DT)
-	check(not car.airborne and is_equal_approx(car.z,course.height_at(car.x,car.y)),"Landung auf dem Gelände")
+	var landed = false
+	for i in 150:
+		game._physics_process(DT)
+		jumped = jumped or car.airborne
+		landed = landed or car.landing_speed > 1
+	check(jumped,"Ausfedern bis zum Kontaktverlust")
+	var ground_speed = Vector2(car.vx,car.vy).dot(course.gradient(car.x,car.y))
+	check(landed and not car.airborne and absf(car.vz-ground_speed) < car.SCALE*0.15,"Landung und Ausschwingen auf dem Gelände")
 	for i in 4:
 		game.camera_mode = i
 		game._process(DT)

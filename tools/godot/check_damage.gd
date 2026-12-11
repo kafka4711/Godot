@@ -29,7 +29,7 @@ func _initialize():
 	call_deferred("run")
 
 func run():
-	for spec in Course.DATA.data.cars.values():
+	for spec in Car.VEHICLES.data.values():
 		var tap = strike(spec,0.9)
 		var slow = strike(spec,7.0)
 		var fast = strike(spec,17.0)
@@ -78,10 +78,10 @@ func run():
 			fast.update(1.0/60,gas,surface,Vector2.ZERO)
 			good.update(1.0/60,gas,surface,Vector2.ZERO)
 		check(fast.speed < good.speed*0.92 and fast.damage.worst==depth,"Schaden bleibt beim Zurücksetzen bestehen und mindert die Beschleunigung")
-		good.damage.land(good,2)
+		good.damage.land_wheel(good,0,2)
 		check(good.damage.wheel_wear[0]==0,"Normale Landung bleibt im Federweg")
-		good.damage.land(good,9)
-		check(good.damage.wheel_wear[0]>0,"Harte Landung beansprucht das Fahrwerk")
+		good.damage.land_wheel(good,0,9)
+		check(good.damage.wheel_wear[0]>0 and good.damage.wheel_wear[1]==0,"Harte Landung beansprucht das aufsetzende Rad")
 		fast.damage.repair()
 		check(fast.damage.worst==0 and fast.damage.engine_loss==0 and fast.damage.wheel_wear[1]==0,
 			"Reparatur stellt alle Schadensgrößen zurück")

@@ -8,14 +8,14 @@ const root = path.resolve(__dirname, '../..');
 const output = process.argv[2];
 if (!output) throw new Error('Zielordner für Zwischendaten fehlt.');
 fs.mkdirSync(output, { recursive: true });
-const context = vm.createContext({ console, atob, document: { createElement: () => createCanvas(1, 1) } });
-for (const name of ['lib/three.min', ...['utils','cars','track','terrain','posts','scenery','surfaceMaterials','forest','world',
+const context = vm.createContext({ console, atob, WORLD_SCALE: 10.5, document: { createElement: () => createCanvas(1, 1) } });
+for (const name of ['lib/three.min', ...['utils','track','terrain','posts','scenery','surfaceMaterials','forest','world',
   'carGeometry','modelBody','carModel','modelGroupBData','modelCompactData','bodyGroupB','bodyCompact'
 ].map(n => 'js/' + n)]) {
   vm.runInContext(fs.readFileSync(path.join(root, name + '.js'), 'utf8'), context);
 }
-const { THREE, Track, Terrain, World, CarModel, CARS, TRACK_DEF, SURFACES, TERRAIN, SCENERY, POST } =
-  vm.runInContext('({ THREE, Track, Terrain, World, CarModel, CARS, TRACK_DEF, SURFACES, TERRAIN, SCENERY, POST })', context);
+const { THREE, Track, Terrain, World, CarModel, TRACK_DEF, SURFACES, TERRAIN, SCENERY, POST } =
+  vm.runInContext('({ THREE, Track, Terrain, World, CarModel, TRACK_DEF, SURFACES, TERRAIN, SCENERY, POST })', context);
 // Die Lackierung liegt im Repository bereits als eingebettete Bilddatei vor.
 THREE.TextureLoader.prototype.load = src => new THREE.Texture({ src });
 const track = new Track(TRACK_DEF);
@@ -83,7 +83,8 @@ function exportScene(file, source) {
 scene.name = 'Strecke';
 exportScene('track', scene);
 const views = {};
-for (const spec of Object.values(CARS)) {
+const vehicles = JSON.parse(fs.readFileSync(path.join(root, 'godot/assets/vehicles.json'), 'utf8'));
+for (const spec of Object.values(vehicles)) {
   const model = new CarModel(spec);
   model.root.name = 'Fahrzeug';
   model.body.name = 'Body';
@@ -96,7 +97,7 @@ for (const spec of Object.values(CARS)) {
   for (const k of ['eye','look','hoodEye','hoodLook','hoodBackEye','hoodBackLook']) views[spec.id][k] = model[k].toArray();
   exportScene(spec.id, model.root);
 }
-write('course', { cars: CARS, views, surfaces: SURFACES, width: track.width, height: track.height,
+write('course', { views, surfaces: SURFACES, width: track.width, height: track.height,
   roadWidth: track.roadWidth, vergeWidth: track.vergeWidth, points: track.points.map(p => [p.x,p.y]),
   asphalt: track.asphaltAt, checkpoints: track.checkpoints, heights: encode(terrain.heights),
   grid: [terrain.x0,terrain.z0,terrain.nx,terrain.nz,TERRAIN.cell],

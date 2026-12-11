@@ -89,8 +89,5 @@ static func build(base, raw):
 	var s = base.duplicate(true)
 	if steps.is_empty(): return s
 	for key in steps: s[key] = value(base,steps,key)
-	s.rollStiffFront = s.springFront*s.trackFront*s.trackFront/2+s.arbFront
-	s.rollStiffRear = s.springRear*s.trackRear*s.trackRear/2+s.arbRear
-	s.pitchStiff = 2*s.springFront*s.cgToFront*s.cgToFront+2*s.springRear*s.cgToRear*s.cgToRear
 	s.maxSpeed *= base.finalDrive/s.finalDrive
 	return s
