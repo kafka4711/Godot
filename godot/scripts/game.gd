@@ -8,6 +8,7 @@ const WORKSHOP_PATH = "res://workshop/garage.tscn"
 const Loader = preload("res://startup/packed_loader.gd")
 const GARAGE_SHOT_SECONDS = 2.25
 const StageCourse = preload("res://stages/stage_course.gd")
+const Woods = preload("res://landscape/woodland.gd")
 const Landscape = preload("res://stages/landscape.gd")
 const Catalog = preload("res://stages/catalog.gd")
 const Preview = preload("res://stages/preview.gd")
@@ -98,6 +99,7 @@ func prepare_landscape(feedback = Callable()):
 		daylight.ambient_light_energy = 0.88
 		$Sun.light_energy = 1.48
 	save_data.load(save_path)
+	Woods.set_detail(save_data.get_value("settings","tree_detail_m",Woods.DEFAULT_DETAIL))
 	var forest_floor = preload("res://landscape/terrain_material.gd").create()
 	for i in range(2,7): $Track.get_node("Teil%d" % i).material_override = forest_floor
 	var forest_cover = Landscape.new()
@@ -303,7 +305,9 @@ func settings(selected = 0):
 	state = "settings"
 	ui.menu("EINSTELLUNGEN","",[["toggle","Lenkhilfe   ·   "+("An" if car.steer_assist else "Aus")],
 		["ghost","Geisterauto   ·   "+("An" if ghost.enabled else "Aus")],
-		["gearbox","Schaltung   ·   "+("Manuell" if car.manual else "Automatik")],["back","Zurück"]],
+		["gearbox","Schaltung   ·   "+("Manuell" if car.manual else "Automatik")],
+		["tree_detail","Baumdetails bis   ·   %d m" % Woods.detail_metres,"tree_nearer","tree_farther",
+			Woods.detail_metres > Woods.MIN_DETAIL,Woods.detail_metres < Woods.MAX_DETAIL],["back","Zurück"]],
 		"Lenkhilfe: Das Auto lenkt im Drift selbst gegen.\nGeisterauto: Ein durchsichtiges Auto fährt deine\nBestrunde mit diesem Auto nach.\nSchaltung Manuell: Q / E bzw. L1 / R1 am Gamepad.\n← → oder Enter zum Umschalten.",selected)
 
 func menu_action(id):
@@ -349,6 +353,14 @@ func menu_action(id):
 			save_data.set_value("settings","ghost",ghost.enabled)
 			persist()
 			settings(1)
+		"tree_nearer","tree_farther","tree_detail":
+			var next = Woods.detail_metres+(-Woods.DETAIL_STEP if id == "tree_nearer" else Woods.DETAIL_STEP)
+			if id == "tree_detail" and next > Woods.MAX_DETAIL: next = Woods.MIN_DETAIL
+			Woods.set_detail(next)
+			get_tree().call_group("tree_lod","update_tree_ranges")
+			save_data.set_value("settings","tree_detail_m",Woods.detail_metres)
+			persist()
+			settings(3)
 		"gearbox":
 			car.manual = not car.manual
 			save_data.set_value("settings","manual",car.manual)
@@ -443,6 +455,8 @@ func handle_key(key):
 			paused_from = state
 			pause_menu()
 	elif state == "settings" and key == KEY_ESCAPE: menu_action("back")
+	elif state == "settings" and ui.selected == 3 and key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]:
+		menu_action("tree_nearer" if key in [KEY_LEFT,KEY_A] else "tree_farther")
 	elif state == "settings" and ui.selected < 3 and key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]: ui.confirm()
 	elif state == "tracks" and key == KEY_ESCAPE: menu_action("main")
 	elif state in ["menu","paused","finished","settings","tracks"]:

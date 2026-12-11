@@ -5,6 +5,7 @@ const S = 10.5
 var course
 var meshes = {}
 var batches = {}
+var tree_batches = []
 var rng = RandomNumberGenerator.new()
 
 var loading_feedback: Callable
@@ -109,12 +110,12 @@ func flush():
 				# Identische Zellgrenzen halten Nah- und Fernwechsel synchron.
 				var bounds = AABB(pieces[0].origin,Vector3.ZERO)
 				for placement in pieces: bounds = bounds.expand(placement.origin)
+				var cell_radius = bounds.size.length()*0.5
 				bounds = bounds.grow(22*S)
 				node.custom_aabb = bounds
-				node.visibility_range_end = Woods.DETAIL_END*S
-				var far_node = instance_batch(meshes[key+"_fern"],pieces)
+				var far_node = instance_batch(meshes[key+"_lod"],pieces)
 				far_node.custom_aabb = bounds
-				far_node.visibility_range_begin = Woods.DETAIL_END*S
+				tree_batches.append([node,far_node,cell_radius])
 				far_node.visibility_range_end = Woods.FAR_END*S
 				far_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(far_node)
@@ -131,6 +132,16 @@ func flush():
 			elif key not in ["steel","dark"]: node.visibility_range_end = 720*S
 			add_child(node)
 	batches.clear()
+	if not tree_batches.is_empty():
+		add_to_group("tree_lod")
+		update_tree_ranges()
+
+func update_tree_ranges():
+	var band = Woods.fade_range()
+	for pair in tree_batches:
+		# Godot blendet ganze Zellen aus. Auch ihr äußerster Stamm muss die Blende durchlaufen.
+		pair[0].visibility_range_end = band.y+pair[2]
+		pair[1].visibility_range_begin = maxf(0,band.x-pair[2])
 
 func ground_pos(p):
 	return Vector3(p.x,course.height_at(p.x,p.y),p.y)
