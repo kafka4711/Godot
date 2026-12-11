@@ -29,10 +29,13 @@ func close():
 
 func overview(selected = 0):
 	close()
+	var best = ui.record_text(game.record("best_race"))
+	var times = "Beste Runde   %s     Rennen   %s" % [ui.record_text(game.record("best_lap")),best]
+	if game.course.open_stage: times = "%s · Bestzeit   %s" % [game.course.meta.title,best]
 	ui.menu("GARAGE",game.car.spec.name,
 		[["switch","Fahrzeug wechseln"],["setup","Fahrzeugabstimmung"],["dyno","Leistungsprüfstand"],["main","Zum Hauptmenü"]],
-		"%s\nBeste Runde   %s     Rennen   %s\n← → Fahrzeug wechseln · Maus ziehen zum Drehen" % [
-		game.car.spec.description,ui.record_text(game.record("best_lap")),ui.record_text(game.record("best_race"))],selected,true)
+		"%s\n%s\n← → Fahrzeug wechseln · Maus ziehen zum Drehen" % [
+		game.car.spec.description,times],selected,true)
 
 func groups(selected = 0):
 	page = "groups"

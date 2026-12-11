@@ -2,15 +2,15 @@
 
 Rallye 3D ist ein natives Godot-Spiel (GDScript). **Weiterentwickelt wird nur noch die Godot-Fassung.** Die ursprüngliche Browserfassung mit [Three.js](https://threejs.org/) liegt weiter im Repository: Aus ihr erzeugt der Konverter Strecke, Modelle und Fahrzeugdaten der Godot-Fassung, und ihre Fahrphysik ist die Referenz für den Physiktest. Der letzte Stand der reinen Browserfassung ist als Branch `archiv/browserfassung` und Tag `browserfassung-final` gesichert.
 
-Fahre drei Runden über eine Schotterpiste durch den Wald, drifte mit der Handbremse durch die Kurven und jage deine Bestzeit.
+Wähle zwischen drei Runden auf der Schotterpiste, einem kurzen Asphaltanstieg auf den Maryhill Loops und der klassischen Schotterfahrt zum Gipfel des Pikes Peak.
 
 ## Mit Godot spielen
 
 1. Das Repository klonen (`git clone https://github.com/turboturke/rallye-spiel.git`), Branch `main`.
 2. In Godot **4.7.2** im Projektmanager **Importieren** wählen und `godot/project.godot` öffnen.
-3. **F5** startet das Hauptmenü. In der **Garage** das Auto wählen, abstimmen oder auf dem Rollenprüfstand messen. Im Hauptmenü startet **Fahren** das Rennen.
+3. **F5** startet das Hauptmenü. In der **Garage** das Auto wählen, abstimmen oder auf dem Rollenprüfstand messen. Unter **Streckenauswahl** eine Karte mit Höhenprofil ansehen und die Prüfung starten. **Fahren** wiederholt die zuletzt gewählte Strecke.
 
-Mit Godot im Suchpfad genügt im Repository auch `godot --path godot`. Alle Szenen, Texturen und Fahrzeugdaten sind enthalten. Das Spiel läuft offline. Godot speichert Rekorde pro Fahrzeug, Fahrzeugwahl, Abstimmung je Auto und Einstellungen (Lenkhilfe, Geisterauto, Schaltung) in `user://rallye.cfg`, den Geist der Bestrunde je Fahrzeug in `user://rallye_ghost_<id>.dat`. Die Browserfassung verwendet weiterhin ihren eigenen lokalen Speicher.
+Mit Godot im Suchpfad genügt im Repository auch `godot --path godot`. Alle Szenen, Texturen und Fahrzeugdaten sind enthalten. Das Spiel läuft offline. Godot speichert Rekorde pro Fahrzeug und Strecke, Strecken- und Fahrzeugwahl, Abstimmung je Auto und Einstellungen (Lenkhilfe, Geisterauto, Schaltung) in `user://rallye.cfg`, den Geist des Rundkurses in `user://rallye_ghost_<auto>.dat` und die beste Bergfahrt in `user://rallye_ghost_<strecke>_<auto>.dat`. Die Browserfassung verwendet weiterhin ihren eigenen lokalen Speicher.
 
 Für einen Godot-Webexport im Editor die zur Engine-Version passenden Exportvorlagen installieren und unter **Projekt → Exportieren → Web** exportieren. Den erzeugten Ordner über einen Webserver bereitstellen. Für den direkten Start per Doppelklick steht die Browserfassung zur Verfügung.
 
@@ -57,6 +57,12 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 | In Menüs | Kreuz oder Stick wählt, A bzw. ✕ bestätigt, B bzw. ○ zurück |
 | Esc (in der Garage) | Eine Ebene zurück |
 | ← → / Enter (in den Einstellungen) | Lenkhilfe bzw. Geisterauto an/aus |
+
+## Bergprüfungen in Godot
+
+**Maryhill Loops** führt auf 2,75 km Asphalt durch die engen Kehren der historischen Straße in Washington. **Pikes Peak · Klassik** verbindet auf 19,68 km den Start beim Fahrerlager mit dem Gipfel, auf Schotter und mit 1.433 m Höhenunterschied. Beide Prüfungen haben einen eigenen Start, ein Ziel und Zwischenzeiten. [Recherche, Datenquellen und Anleitung für weitere Strecken](docs/streckenbau.md)
+
+Die Mittellinien und Geländemodelle beruhen auf öffentlichen US-Bundesdaten von Census (TIGER/Line), USDA (NAIP) und USGS (3DEP). Das Menübild von Maryhill ist ein bearbeiteter NAIP-Ausschnitt, das Pikes-Peak-Bild eine verkleinerte Landsat-7-Aufnahme von NASA/Goddard Space Flight Center Scientific Visualization Studio. Beide sind US-Bundeswerke (Public Domain in den USA). Die Streckenmaterialien und die Landschaftsausstattung entstehen prozedural. [NAIP-Daten und Nutzungsrechte](https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery), [NASA-Bildquelle](https://svs.gsfc.nasa.gov/2095/), [NASA-Medienrichtlinien](https://www.nasa.gov/nasa-brand-center/images-and-media/)
 
 ## Werkstatt in Godot
 

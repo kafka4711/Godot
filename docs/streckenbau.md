@@ -1,0 +1,77 @@
+# Reale Wertungsprüfungen in Godot
+
+Im Hauptmenü öffnet **Streckenauswahl** die Karten mit Fahrbahn, Streckenlänge, Höhenprofil und Start/Ziel. Enter, die Bestätigungstaste am Gamepad oder ein Mausklick startet die markierte Strecke. **Fahren** startet die zuletzt gewählte Strecke. Die Schotterpiste bleibt ein Rundkurs über drei Runden. Auf den Bergprüfungen zählt die Zeit vom Startsignal bis zum Überqueren der Ziellinie. Ein Reset setzt das Auto an das letzte gültige Tor, während die Uhr weiterläuft.
+
+![Die Auswahl zeigt Pikes Peak mit Streckenkarte, Landsat-Aufnahme und Höhenprofil.](streckenauswahl.jpg)
+
+## Recherche und Auswahl
+
+| Strecke | Variante und Charakter | Stand |
+| --- | --- | --- |
+| Maryhill Loops, Washington | Kurzer Asphaltanstieg mit eng aufeinanderfolgenden Kehren auf der Strecke der Oregon Trail Rally. [Etappenführer](https://dirtfish.com/rally/ara/oregon-trail-rally-stage-guide/) | Spielbar, eigener oberer Abschnitt |
+| Pikes Peak, Colorado | Klassisches US-Bergrennen mit Einzelstart. Waldanstieg, Kehren über der Baumgrenze und Gipfel auf rund 4.300 m. [Veranstalter](https://ppihc.org/about/) | Spielbar, klassische Schotterfassung |
+| Ouninpohja, Finnland | Schnelle Schotterprüfung mit Kuppen. Für einen Nachbau sind genaue Scheitel und Landungen entscheidend. [WRC](https://www.wrc.com/en/news/stage-of-the-year-meet-the-2025-nominees) | Recherchiert |
+| Fafe, Portugal | Confurco, ein Asphaltabschnitt und der Sprung bei Pedra Sentada eignen sich als wiedererkennbare Kontrollstellen. [Zuschauerkarte des Veranstalters](https://www.rallydeportugal.pt/content.aspx?eid=15516&menuid=5534) | Recherchiert |
+| Col de Turini, Frankreich | Die Monte-Carlo-Prüfung zwischen La Bollène-Vésubie und Moulinet überquert den Pass. Enge Kehren, wechselnder Winterbelag und historische Nachtfahrten prägen die Wahl der Ausgabe. [Streckenbeschreibung](https://acm.mc/engages-parcours-fan-zones-ce-quil-faut-savoir-avant-le-94e-rallye-monte-carlo/), [historische Nachtprüfung](https://acm.mc/archives-rmch/rallye-monte-carlo-historique/fan-experience/videos/) | Recherchiert |
+
+### Maryhill Loops
+
+Der Etappenführer von 2021 nennt für die damalige vollständige Bergprüfung 2,88 Meilen. Für den kurzen Einstieg nutzen wir einen 2.753 m langen Ausschnitt auf der historischen Straße. Die Zeitnahme beginnt bei 45,716433° N, 120,798767° W und endet bei 45,725383° N, 120,806600° W. Das Modell steigt von 266 auf 401 m. Diese beiden Zeitnahmepunkte wurden für das Spiel gewählt. [Maryhill Museum](https://www.maryhillmuseum.org/outside/historic-maryhill-loops-road), [Etappenführer](https://dirtfish.com/rally/ara/oregon-trail-rally-stage-guide/)
+
+Das Straßenregister lässt im oberen Abschnitt Kehren aus. Daher wurde die Mitte der sichtbaren Asphaltfläche im georeferenzierten NAIP-Orthofoto an 128 Punkten von Hand erfasst. Zum Gegenlesen dienen das Luftbild im Rallyeprogramm und Rennfotos für Straßenrand, Bewuchs und Farben. Im Spiel markieren vier Windräder die Hochfläche. Straßenbreite (6,2 m), Bewuchs und Möblierung sind angenähert. [Rallyeprogramm, S. 9](https://di-uploads-pod12.s3.us-east-1.amazonaws.com/wilsonvillesubaru/uploads/2023/05/2023-OTR-PROGRAM-FINAL-32pg-5-9-23-1752-Single-Web.pdf#page=9), [Rennfotos](https://dirtfish.com/rally/ara/the-only-true-asphalt-stage-in-the-whole-ara/)
+
+### Pikes Peak · Klassik
+
+Der Veranstalter nennt 12,42 Meilen (19,99 km) und 156 Kurven. Das Modell misst horizontal 19.679 m bei 2.862 m Start- und 4.295 m Zielhöhe. Der Start liegt beim Fahrerlager bei 38,921883° N, 105,036665° W, das Ziel auf dem Gipfel bei 38,839785° N, 105,044682° W. Kartenauflösung, geglättete Straßenachse, horizontale Messung und angenäherte Zeitnahmepunkte begrenzen den Vergleich. Die Kontrolltore der Spielzeitnahme sind eine eigene Messgröße. [Renndaten](https://ppihc.org/about/), [Übersichtskarten des Veranstalters](https://ppihc.org/wp-content/uploads/2025-Media-Guide.pdf#page=9)
+
+Die durchgehende Mittellinie stammt aus den TIGER/Line-Straßendaten für El Paso und Teller County. Die Liniensegmente wurden am Gipfel verbunden und am Fahrerlager beschnitten. Rund 13 km nach dem Start schneidet die amtliche Linie eine Kehre quer über den Hang ab. Die Ersatzpunkte in `pikes_kehre.csv` folgen der im NAIP-Orthofoto erkennbaren Fahrbahn. Ein Landsat-Bild zeigt das Massiv im größeren Maßstab. Archivfotos dienten als Referenz für den historischen Schotter, den Übergang vom Nadelwald ins offene Felsgelände und die Farbpalette. Die Strecke verbindet den kartierten Straßenverlauf mit dem Belag der Schotterära. Die 8 m Spielbreite und die Ausstattung bilden keine bestimmte Austragung jahrgangsgetreu ab. [Rennhistorie](https://ppihc.org/history/), [Fotos von Bob Jackson](https://manitouspringsheritagecenter.org/bob-jackson-photographs-pikes-peak-hill-climb/), [NASA Landsat](https://svs.gsfc.nasa.gov/2095/)
+
+## Werkzeug und Quelldaten
+
+Die fertigen Godot-Ressourcen liegen unter `godot/stages/`. Python wird nur zum Erzeugen dieser Dateien gebraucht. Beide Straßenachsen liegen als lesbarer CSV im Repository. Für einen erneuten Bau reichen die zwei Höhenraster und die mitgelieferten CSV- und JSON-Dateien. Die verwendeten USGS-Raster haben eine Auflösung von einer Bogensekunde (rund 30 m), NAD83-Lagebezug und Höhenwerte in Metern. Die Straße wird alle fünf Meter abgetastet. Einzelne Bodenwellen, historische Querneigungen und Sprungkuppen lassen sich aus einem solchen Raster nur begrenzt ableiten. [USGS 3DEP](https://www.usgs.gov/3d-elevation-program)
+
+Im Projektverzeichnis, getestet mit Python 3.9 und Godot 4.7.2:
+
+```sh
+python3 -m venv /tmp/rallye-strecken
+. /tmp/rallye-strecken/bin/activate
+python -m pip install -r tools/stages/requirements.txt
+curl -fL 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n46w121/USGS_1_n46w121.tif' -o /tmp/maryhill.tif
+curl -fL 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n39w106/USGS_1_n39w106.tif' -o /tmp/pikes.tif
+python tools/stages/build.py maryhill /tmp/maryhill.tif
+python tools/stages/build.py pikes_peak /tmp/pikes.tif
+godot --headless --editor --path godot --import
+```
+
+Die USGS-Links liefern die jeweils aktuelle Kachel. SHA-256 der verwendeten Dateien vom 11. Dezember 2026:
+
+| Datei | SHA-256 |
+| --- | --- |
+| n46w121 (Maryhill) | `381c387d279478b15711cfb503c92952bb8a48fd9272d66a4cb503ffee8d20a8` |
+| n39w106 (Pikes Peak) | `07642987ebac3a57193be0e77b083ed2be116b76f8eaebebaad04e2aa4a183ae` |
+
+Für eine erneute Extraktion der Pikes-Peak-Mittellinie die Dateien [El Paso](https://www2.census.gov/geo/tiger/TIGER2024/ROADS/tl_2024_08041_roads.zip) und [Teller](https://www2.census.gov/geo/tiger/TIGER2024/ROADS/tl_2024_08119_roads.zip) herunterladen und `python tools/stages/extract_pikes.py /pfad/tl_2024_08041_roads.zip /pfad/tl_2024_08119_roads.zip` aufrufen. Das Skript folgt festen LINEARIDs, prüft die Anschlussknoten und setzt die von Hand erfasste Kehre zwischen zwei bekannte Punkte.
+
+Für das Orthofoto den Vorgang `exportImage` mit `bboxSR=4326`, `imageSR=4326`, `adjustAspectRatio=false`, `format=jpg` und `f=image` verwenden. Die Koordinaten stehen in der Reihenfolge West, Süd, Ost, Nord. [USGS-NAIP-Bilddienst](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage)
+
+| Ausschnitt | bbox | Pixel |
+| --- | --- | --- |
+| Maryhill, Mittellinie und Menübild | -120.824,45.714,-120.794,45.733 | 1800 × 1140 |
+| Pikes Peak, korrigierte Kehre | -105.075,38.861,-105.063,38.870 | 1440 × 1080 |
+
+## Eine weitere Prüfung hinzufügen
+
+1. **Ausgabe und Abschnitt festlegen.** Veranstalterkarte und Streckenbuch für Fahrtrichtung, Zeitkontrollen und Vergleichslänge sichern. Datiertes Rennmaterial für Oberfläche, Fahrbahnbreite, Vegetation und markante Stellen heranziehen. Jahr, Ausschnitt, Datenrechte und Abweichungen hier festhalten. Fotos aus Archiven dienen als Sichtreferenz. Für mitgelieferte Daten die Weiterverwendung prüfen.
+2. **Mittellinie erfassen.** Unter `tools/stages/sources/<id>.csv` je Zeile `lon,lat` in Dezimalgrad (WGS84), vom Start bis zum Ziel. Ein- und Ausfahrten enger Kehren mit mehreren Punkten belegen. Die Linie in einem GIS über ein georeferenziertes Orthofoto legen. Abzweige, benachbarte Serpentinen und Zeitkontrollen einzeln prüfen. Für eine andere Richtung oder Streckenvariante eine eigene dauerhafte ID vergeben, damit Rekorde und Geister zugeordnet bleiben.
+3. **Höhen und Umgebung bestimmen.** Ein georeferenziertes GeoTIFF in Metern beschaffen, das die gesamte Linie samt Geländerand umfasst. Kacheln ggf. vorab mosaikieren. Für kurze Wellen oder Sprünge hochaufgelöste Geländedaten bevorzugen. In `tools/stages/sources/<id>.json` eine der mitgelieferten Beschreibungen kopieren. `surface` unterstützt `asphalt` oder `gravel`, `biome` unterstützt `steppe` oder `alpine`. `road_width`, `grid_m`, `margin_m` und `profile_sigma_m` stehen in Metern. `seed` stabilisiert den Bewuchs. `landmarks` enthält aktuell Windräder als `["wind", lon, lat]`.
+4. **Ressourcen bauen.** `python tools/stages/build.py <id> /pfad/hoehen.tif` erzeugt Beschreibung/Profil und `<id>_mesh.json`. Der Konverter projiziert die Linie in ein lokales metrisches System (Ost = +X, Süd = +Z), glättet die Lage leicht und tastet das Höhenraster bilinear ab. Die Profilglättung ist separat einstellbar. Fahrbahn, Bankett und Gelände teilen Kanten und bilden ein Dreiecksnetz. Die Physik interpoliert auf denselben Dreiecken wie die Darstellung. Je 30 m Vor- und Auslauf liegen außerhalb der Wertungsdistanz.
+5. **Im Menü veröffentlichen.** Die neue Beschreibungsdatei in `STAGES` in `godot/stages/catalog.gd` aufnehmen. Optional ein freigegebenes Foto als `godot/stages/<id>.jpg` speichern und `photo_credit` vor dem Bau in die Quellbeschreibung eintragen. Das Menü zeigt Karte, Höhenprofil und Kennzahlen aus den berechneten Daten. In Godot entsprechen 10,5 Welteinheiten einem Meter.
+6. **Prüfen und einchecken.** Lage und Höhe an Start, Ziel und markanten Kurven mit unabhängigen Quellen vergleichen. Im Spiel die engste Kehre, Fahrbahnrand, Rücksetzen, Zielfahrt, Ergebnis und Wiederladen der Bestzeit prüfen. Auswahl, Fahrtrichtung und Rekordtrennung werden automatisch geprüft. Für eine neue Variante die Datenfälle im Streckentest ergänzen. Quelldateien, Generatoränderungen und erzeugte Ressourcen zusammen einchecken.
+
+```sh
+godot --headless --path godot --script ../tools/godot/check_stages.gd
+godot --headless --path godot --script ../tools/godot/check_stages.gd -- --fahren maryhill
+godot --headless --path godot --script ../tools/godot/check_stages.gd -- --fahren pikes_peak
+```
+
+Die Fahrprüfung lenkt und beschleunigt ein Gruppe-B-Auto über die regulären Eingaben. Sie endet am Ergebnisbildschirm und meldet das nächste erwartete Tor, falls das Fahrzeug stecken bleibt. Die beiden Prüffahrten dienen der Befahrbarkeit. Als Referenz für historische Rennzeiten sind sie ungeeignet.

@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 signal action(id)
+signal selection_changed(id)
 const Map = preload("res://scripts/minimap.gd")
 const GOLD = Color("#f5c542")
 const INK = Color("#172125")
@@ -87,8 +88,9 @@ func _ready():
 
 func setup(course):
 	map.setup(course)
-	anchor(map,1,1,-map.size.x-18,-map.size.y-18)
-	map.size = Vector2(16,16)+Vector2(course.data.width,course.data.height)*map.factor
+	var map_size = map.size
+	anchor(map,1,1,-map_size.x-18,-map_size.y-18)
+	map.size = map_size
 
 func set_hud(on):
 	for item in [times_panel,dash_panel,map]: item.visible = on
@@ -158,6 +160,7 @@ func parameter_hint():
 func select(index):
 	if buttons.is_empty(): return
 	selected = posmod(index,buttons.size())
+	selection_changed.emit(buttons[selected].get_meta("action"))
 	if parameter_help:
 		parameter_help.text = hint_provider.call(buttons[selected].get_meta("action"))
 		fit_garage.call_deferred()
@@ -171,11 +174,16 @@ func confirm():
 
 func race_hud(game):
 	var car = game.car
-	var best = game.record("best_lap")
-	for t in game.laps:
-		if best <= 0 or t < best: best = t
-	timing.text = "Runde   %d / %d\nZeit   %s\nRundenzeit   %s\nBeste Runde   %s" % [
-		game.laps.size()+1, game.TOTAL_LAPS, time_text(game.elapsed), time_text(game.elapsed-game.lap_start), record_text(best)]
+	if game.course.open_stage:
+		var near = game.course.nearest(car.x,car.y)
+		var remaining = game.course.meta.length_m*(1-near.x/(game.course.points.size()-1))
+		timing.text = "%s\nZeit   %s\nBis zum Ziel   %.2f km\nBestzeit   %s" % [game.course.meta.title,time_text(game.elapsed),remaining/1000,record_text(game.record("best_race"))]
+	else:
+		var best = game.record("best_lap")
+		for t in game.laps:
+			if best <= 0 or t < best: best = t
+		timing.text = "Runde   %d / %d\nZeit   %s\nRundenzeit   %s\nBeste Runde   %s" % [
+			game.laps.size()+1, game.TOTAL_LAPS, time_text(game.elapsed), time_text(game.elapsed-game.lap_start), record_text(best)]
 	speed.text = "%s%s     %d km/h" % ["R" if car.gear < 0 else str(car.gear), " M" if car.manual else "", roundi(car.speed/car.SCALE*3.6)]
 	rpm.value = 100*car.rpm/car.spec.maxRpm
 	rpm.modulate = Color.TOMATO if car.rpm > car.spec.shiftUpRpm-400 else Color.WHITE

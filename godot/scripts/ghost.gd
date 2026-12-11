@@ -26,10 +26,13 @@ var materials = []
 var spec: Dictionary
 var signature: String
 var file_prefix: String
+var time_limit = MAX_LAP_TIME
 
 ## save_path: Spielstand (user://rallye.cfg); der Geist liegt daneben, je Auto eine Datei.
 func setup(course, save_path):
 	file_prefix = save_path.get_basename()+"_ghost_"
+	if course.open_stage: file_prefix += course.id+"_"
+	time_limit = 3600.0 if course.open_stage else MAX_LAP_TIME
 	var sum = 0.0
 	for p in course.points: sum += p.x*3+p.y*7
 	signature = "%d:%d" % [course.points.size(),roundi(sum)]
@@ -105,7 +108,7 @@ func start_lap():
 ## Laufende Runde aufzeichnen; t = Sekunden seit Rundenbeginn.
 func record(t, car):
 	if recording == null or t < next_sample: return
-	if t > MAX_LAP_TIME:
+	if t > time_limit:
 		recording = null
 		return
 	recording.add(t,car)

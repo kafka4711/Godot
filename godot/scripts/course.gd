@@ -2,19 +2,25 @@ extends RefCounted
 
 const DATA = preload("res://assets/course.json")
 var data: Dictionary = DATA.data
+var id = "circuit"
+var open_stage = false
 var points = PackedVector2Array()
 var heights: PackedFloat32Array
 var obstacles = {}
 const BUCKET = 128.0
 
-func _init():
+func _init(load_circuit = true):
+	if not load_circuit: return
 	for p in data.points: points.append(Vector2(p[0], p[1]))
 	heights = Marshalls.base64_to_raw(data.heights).to_float32_array()
 	# Nur Hindernisse aus den benachbarten Rasterzellen auf Kollision prüfen.
 	for c in data.colliders:
-		var cell = Vector2i(floori(c[0]/BUCKET), floori(c[1]/BUCKET))
-		if not obstacles.has(cell): obstacles[cell] = []
-		obstacles[cell].append(Vector3(c[0], c[1], c[2]))
+		add_obstacle(Vector3(c[0],c[1],c[2]))
+
+func add_obstacle(c):
+	var cell = Vector2i(floori(c.x/BUCKET), floori(c.y/BUCKET))
+	if not obstacles.has(cell): obstacles[cell] = []
+	obstacles[cell].append(c)
 
 func height_at(x, y):
 	var g = data.grid
