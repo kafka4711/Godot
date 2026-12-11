@@ -181,6 +181,8 @@ Die Hauptszene ist `godot/main.tscn`. Die Skripte in `godot/scripts/` trennen Vi
 
 Die gepackten Godot-Szenen unter `godot/assets/` übernehmen Geometrien, Materialien, Lackierungen, Kennzeichen, Startnummern und Platzierung aus der Browserfassung. Gleiche Objekte verwenden Godots `MultiMesh`. Die Fahrzeugmodelle wurden zusätzlich in das Godot-Szenenformat umgewandelt. Urheber, Lizenzen und frühere Bearbeitungen stehen oben unter **Fahrzeugmodelle**. Die Ziele und Prioritäten stehen weiterhin in [ROADMAP.md](ROADMAP.md).
 
+Das Interieur unter `godot/workshop/` ist eine prozedurale Eigenentwicklung des Projekts. Die Werkstatt kombiniert Tageslicht durch ausgesparte Fenster, Arbeitsleuchten und eine lokal begrenzte Reflexionssonde. Lack, Glas, Riffelblech, Holz und Beton erhalten eigene Rauheits- und Reliefverläufe. Die diffuse Verdeckung des Bodens wird aus der Hallengeometrie vorausberechnet. Nach Umbauten lässt sie sich mit `godot --path godot --script ../tools/godot/bake_workshop_floor.gd` neu erzeugen. Das Spiel lädt die fertige Textur aus dem Projekt.
+
 **Fahrphysik und Rennen prüfen** (aus dem Repository-Verzeichnis):
 
 ```sh
