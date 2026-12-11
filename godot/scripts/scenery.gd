@@ -35,14 +35,21 @@ func update_posts(dt, car):
 		if fallen.has(i): continue
 		var pos = bases[i].origin
 		var offset = Vector2(pos.x-car.x, pos.z-car.y)
-		if car.speed < 5 or offset.length() > car.spec.radius+s.hitRadius: continue
+		if car.speed < 5 or offset.length_squared() > pow(car.spec.length*0.65+s.hitRadius,2): continue
+		if car.airborne and car.z > pos.y+s.height: continue
+		var local = offset.rotated(-car.heading)/car.SCALE
+		var half_size = Vector2(car.spec.length,car.spec.width)*0.5/car.SCALE
+		var contact = local.clamp(-half_size,half_size)
+		var separation = contact-local
+		if separation.length_squared() > pow(s.hitRadius/car.SCALE,2): continue
 		var side = offset.normalized() * 40
 		var velocity = Vector3(car.vx*1.05+side.x, 40+car.speed*0.12, car.vy*1.05+side.y)
 		var axis = Vector3(-velocity.z, 0, velocity.x).normalized()
 		if axis.is_zero_approx(): axis = Vector3.RIGHT
 		fallen[i] = {"pos":pos+Vector3.UP*0.5, "vel":velocity, "angle":0.0, "axis":axis, "rate":6+car.speed*0.02, "down":false}
-		car.vx *= s.speedLoss
-		car.vy *= s.speedLoss
+		var normal = separation.normalized()
+		if normal.is_zero_approx(): normal = -Vector2(car.vx,car.vy).rotated(-car.heading).normalized()
+		car.damage.contact(car,contact,normal,1.0/car.damage.POST_MASS)
 	for i in fallen:
 		var p = fallen[i]
 		if p.down: continue

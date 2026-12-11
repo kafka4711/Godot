@@ -29,7 +29,7 @@ static func shapes(original):
 
 static func plant(habitat, kind, pos, dimensions, yaw, solid = true):
 	habitat.part(kind,pos,dimensions,Basis(Vector3.UP,yaw))
-	if solid: habitat.course.add_obstacle(Vector3(pos.x,pos.z,dimensions.x*0.019*S))
+	if solid: habitat.course.add_obstacle(Vector3(pos.x,pos.z,dimensions.x*0.019*S),dimensions.y*S)
 
 static func stands(habitat):
 	var course = habitat.course

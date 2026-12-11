@@ -14,13 +14,15 @@ func _init(load_circuit = true):
 	for p in data.points: points.append(Vector2(p[0], p[1]))
 	heights = Marshalls.base64_to_raw(data.heights).to_float32_array()
 	# Nur Hindernisse aus den benachbarten Rasterzellen auf Kollision prüfen.
-	for c in data.colliders:
-		add_obstacle(Vector3(c[0],c[1],c[2]))
+	for i in data.colliders.size():
+		var c = data.colliders[i]
+		var height = c[2]/0.019 if i < data.treeCount else maxf(8,c[2]*2)
+		add_obstacle(Vector3(c[0],c[1],c[2]),height)
 
-func add_obstacle(c):
+func add_obstacle(c,height = INF):
 	var cell = Vector2i(floori(c.x/BUCKET), floori(c.y/BUCKET))
 	if not obstacles.has(cell): obstacles[cell] = []
-	obstacles[cell].append(c)
+	obstacles[cell].append(Vector4(c.x,c.y,c.z,height))
 
 func height_at(x, y):
 	var g = data.grid
@@ -61,23 +63,59 @@ func collide(car):
 			var key = center + Vector2i(dx, dy)
 			if not obstacles.has(key): continue
 			for c in obstacles[key]:
-				var normal = Vector2(car.x-c.x, car.y-c.y)
-				var reach = c.z + car.spec.radius
-				if normal.length_squared() >= reach * reach: continue
-				normal = normal.normalized() if not normal.is_zero_approx() else Vector2.RIGHT
-				car.x = c.x + normal.x * reach
-				car.y = c.y + normal.y * reach
-				var vn = car.vx * normal.x + car.vy * normal.y
-				if vn < 0:
-					car.vx = (car.vx - 1.4*vn*normal.x)*0.6
-					car.vy = (car.vy - 1.4*vn*normal.y)*0.6
-					car.on_collision()
-	if car.x < 20 or car.x > data.width-20:
-		car.x = clampf(car.x, 20, data.width-20)
-		car.vx *= -0.3
-	if car.y < 20 or car.y > data.height-20:
-		car.y = clampf(car.y, 20, data.height-20)
-		car.vy *= -0.3
+				circle_contact(car,c)
+	# Auch an der Kartengrenze nur den schließenden Kontaktimpuls anwenden.
+	var reach = car.spec.length*0.65+20
+	if car.x < reach: edge_contact(car,Vector2.RIGHT,car.x-20)
+	if car.x > data.width-reach: edge_contact(car,Vector2.LEFT,data.width-20-car.x)
+	if car.y < reach: edge_contact(car,Vector2.DOWN,car.y-20)
+	if car.y > data.height-reach: edge_contact(car,Vector2.UP,data.height-20-car.y)
+
+func edge_contact(car, normal, clearance):
+	var half = Vector2(car.spec.length,car.spec.width)*0.5/car.SCALE
+	var local = normal.rotated(-car.heading)
+	var point = -half*Vector2(signf(local.x) if absf(local.x)>0.001 else 0,signf(local.y) if absf(local.y)>0.001 else 0)
+	var overlap = -point.dot(local)*car.SCALE-clearance
+	if overlap <= 0: return
+	car.x += normal.x*overlap
+	car.y += normal.y*overlap
+	car.damage.contact(car,point,local)
+
+func circle_contact(car, obstacle):
+	var delta = Vector2(obstacle.x-car.x,obstacle.y-car.y)
+	var half = Vector2(car.spec.length,car.spec.width)*0.5/car.SCALE
+	var radius = obstacle.z/car.SCALE
+	if delta.length_squared() > pow((half.length()+radius)*car.SCALE,2): return
+	if car.airborne and car.z > height_at(obstacle.x,obstacle.y)+obstacle.w: return
+	var local = delta.rotated(-car.heading)/car.SCALE
+	var lo = -half
+	var hi = half
+	if car.damage.worst > 0:
+		if local.x >= 0: hi.x -= car.damage.inset(Vector2(half.x,clampf(local.y,lo.y,hi.y)),true)
+		else: lo.x += car.damage.inset(Vector2(-half.x,clampf(local.y,lo.y,hi.y)),true)
+		if local.y >= 0: hi.y -= car.damage.inset(Vector2(clampf(local.x,lo.x,hi.x),half.y),false)
+		else: lo.y += car.damage.inset(Vector2(clampf(local.x,lo.x,hi.x),-half.y),false)
+	var point = local.clamp(lo,hi)
+	var offset = point-local
+	var distance = offset.length()
+	if distance >= radius: return
+	var normal
+	if distance > 0.00001:
+		normal = offset/distance
+	else:
+		# Bei Überdeckung entlang der nächsten freien Seite trennen.
+		var gap = Vector2(minf(local.x-lo.x,hi.x-local.x),minf(local.y-lo.y,hi.y-local.y))
+		if gap.x <= gap.y:
+			normal = Vector2.LEFT if local.x-lo.x > hi.x-local.x else Vector2.RIGHT
+			distance = -gap.x
+		else:
+			normal = Vector2.DOWN if local.y-lo.y <= hi.y-local.y else Vector2.UP
+			distance = -gap.y
+		point = local+normal*distance
+	var correction = normal.rotated(car.heading)*(radius-distance)*car.SCALE
+	car.x += correction.x
+	car.y += correction.y
+	car.damage.contact(car,point,normal)
 
 func align_car(car):
 	var slope = gradient(car.x, car.y)
@@ -93,7 +131,9 @@ func vertical(car, dt):
 		car.vz -= gravity*dt
 		car.z += car.vz*dt
 		if car.z <= ground:
-			impact = maxf(0, -car.vz)
+			var slope = gradient(car.x,car.y)
+			impact = maxf(0,(Vector2(car.vx,car.vy).dot(slope)-car.vz)/sqrt(1+slope.length_squared()))
+			car.damage.land(car,impact/car.SCALE)
 			car.z = ground
 			car.vz = 0
 			car.airborne = false

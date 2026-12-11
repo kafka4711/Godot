@@ -155,7 +155,7 @@ func populate():
 				var rock = alpine or rng.randf()<0.12
 				var w = rng.randf_range(0.7,3.8) if rock else rng.randf_range(0.6,1.9)
 				part("rock%d" % (i%3) if rock else "shrub",pos,Vector3(w,w*0.77,w*1.35),rot)
-				if rock: course.add_obstacle(Vector3(p.x,p.y,w*0.45*S))
+				if rock: course.add_obstacle(Vector3(p.x,p.y,w*0.45*S),w*0.46*S)
 		if i%10 == 0:
 			for direction in [-1,1]:
 				var pos = ground_pos(center+side*direction*(course.data.roadWidth/2+1.6*S))
@@ -246,7 +246,7 @@ func talus_fields():
 			var cell = Vector2i(floori(foot.x/course.CELL),floori(foot.y/course.CELL))
 			if course.road_cells.has(cell) and course.nearest(foot.x,foot.y).y/S < width/2+w+1: continue
 			part("rock%d" % (j%3),ground_pos(foot),Vector3(w*1.35,w*0.94,w*0.9),Basis(Vector3.UP,-downhill.angle()+rng.randf_range(-0.65,0.65)))
-			if w >= 1.3: course.add_obstacle(Vector3(foot.x,foot.y,w*0.5*S))
+			if w >= 1.3: course.add_obstacle(Vector3(foot.x,foot.y,w*0.5*S),w*0.5*S)
 
 func steppe_meadows():
 	for i in range(0,course.points.size()-1,2):
@@ -273,7 +273,7 @@ func gate(i, caption):
 	for sign_side in [-1,1]:
 		var foot = ground_pos(course.points[i]+side*sign_side*width*0.5*S)
 		part("red",foot+Vector3.UP*2.35*S,Vector3(0.21,4.7,0.21))
-		course.add_obstacle(Vector3(foot.x,foot.z,0.12*S))
+		course.add_obstacle(Vector3(foot.x,foot.z,0.12*S),4.7*S)
 	part("dark",pos+Vector3.UP*4.5*S,Vector3(0.24,0.80,width+0.3),basis)
 	var label = Label3D.new()
 	label.text = caption
