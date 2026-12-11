@@ -44,6 +44,7 @@ var controls = Controls.new()
 var workshop
 var service
 var model: Node3D
+var motion = preload("res://scripts/vehicle_motion.gd").new()
 var bodywork
 var body: Node3D
 var wheels = []
@@ -80,6 +81,7 @@ var surface: Dictionary
 var camera_mode = 0
 var cam_heading = 0.0
 var cam_target = Vector3.ZERO
+var chase_position = Vector3.ZERO
 var snap = true
 var looking_back = false
 var orbit = 0.0
@@ -219,6 +221,7 @@ func place_car(index):
 	cam_heading = car.heading
 	snap = true
 	$Effects.prior.clear()
+	landing_shake = 0
 	pose(0)
 
 func reset_race():
@@ -234,7 +237,6 @@ func reset_race():
 	lap_start = 0
 	countdown = COUNTDOWN
 	wrong_way = 0
-	landing_shake = 0
 	surface = course.surface(course.nearest(car.x,car.y))
 	message("",0)
 
@@ -583,22 +585,20 @@ func finish():
 	ui.menu("ZIEL!","Gesamtzeit   "+ui.time_text(elapsed),[["drive","Neues Rennen"],["main","Hauptmenü"]],"\n".join(rows))
 
 func pose(dt):
-	model.position = Vector3(car.x,car.z,car.y)
-	model.rotation = Vector3(car.ground_roll,-car.heading,car.ground_pitch)
-	body.rotation = Vector3(car.body_roll*1.6,0,car.body_pitch*1.6)
+	motion.capture(self,dt)
 	bodywork.update(car.damage)
-	for i in 4:
-		pivots[i].rotation.y = -car.steer_wheel[i]
-		pivots[i].rotation.x = car.damage.wheel_wear[i]*0.15*(-1 if i%2 else 1)
-		wheels[i].rotation.z -= car.wheel_omega[i]*dt
-	if steering: steering.rotation.x = car.steer_angle*car.spec.steeringRatio
 
 func _process(dt):
 	if iris.switching: return
 	var testing = state == "garage" and service.bench.running
 	$Sound.synthesize(service.bench.motor if testing else car,testing or state in ["countdown","racing","finished"],dt)
 	if state in ["paused","settings"]: return
-	ghost.show_at(elapsed-lap_start,state in ["countdown","racing"],car,dt)
+	var ghost_time = elapsed-lap_start
+	if state in ["countdown","racing","finished"]:
+		if not iris.busy:
+			motion.draw(self,1.0 if state == "finished" else Engine.get_physics_interpolation_fraction())
+		ghost_time = maxf(0,ghost_time-(1.0-motion.fraction)*motion.tick_seconds)
+	ghost.show_at(ghost_time,state in ["countdown","racing"],car,dt)
 	if state == "menu":
 		menu_film.advance(dt)
 		return
@@ -620,7 +620,7 @@ func _process(dt):
 	if back != looking_back:
 		snap = true
 		looking_back = back
-	var ratio = clampf(car.speed/car.spec.maxSpeed,0,1)
+	var ratio = motion.speed_ratio
 	var fov = FOV[camera_mode]+BOOST[camera_mode]*ratio
 	camera.fov = fov if snap else lerpf(camera.fov,fov,1-exp(-3*dt))
 	shake_time += dt
@@ -632,20 +632,18 @@ func _process(dt):
 		camera.position = body.to_global(eye)
 		if cockpit:
 			var rough = {"Asphalt":0.03,"Schotter":0.1,"Bankett":0.25,"Wiese":0.4}.get(surface.name,0)
-			camera.position.y += options.camera_shake*(rough*ratio+landing_shake)*(sin(37*shake_time)+0.5*sin(61*shake_time))
+			camera.position.y += options.camera_shake*(rough*ratio+motion.landing)*(sin(37*shake_time)+0.5*sin(61*shake_time))
 		camera.look_at(body.to_global(look),body.global_basis.y.normalized())
 	else:
-		var angle = car.heading
-		if car.speed > 60 and car.forward_speed > 0: angle = lerp_angle(angle,atan2(car.vy,car.vx),0.35)
-		cam_heading = angle if snap else lerp_angle(cam_heading,angle,1-exp(-4*dt))
+		cam_heading = motion.chase_heading if snap else lerp_angle(cam_heading,motion.chase_heading,1-exp(-4*dt))
 		var front = Vector3(cos(cam_heading),0,sin(cam_heading))*(-1 if back else 1)
 		var wide = camera_mode == 1
 		var pos = center-front*(165 if wide else 95)*k+Vector3.UP*(100 if wide else 40)*k
 		var look = center+front*(60 if wide else 45)*k+Vector3.UP*(10 if wide else 14)*k
-		camera.position = pos if snap else camera.position.lerp(pos,1-exp(-10*dt))
+		chase_position = pos if snap else chase_position.lerp(pos,1-exp(-10*dt))
 		cam_target = look if snap else cam_target.lerp(look,1-exp(-12*dt))
-		camera.position.y = maxf(camera.position.y,course.height_at(camera.position.x,camera.position.z)+10)
-		camera.position.y += options.camera_shake*landing_shake*sin(shake_time*47)
+		chase_position.y = maxf(chase_position.y,course.height_at(chase_position.x,chase_position.z)+10)
+		camera.position = chase_position+Vector3.UP*options.camera_shake*motion.landing*sin(shake_time*47)
 		camera.look_at(cam_target)
 	snap = false
 
