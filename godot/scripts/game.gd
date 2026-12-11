@@ -3,6 +3,7 @@ extends Node3D
 const Car = preload("res://scripts/car.gd")
 const Setup = preload("res://workshop/setup.gd")
 const ServiceMenu = preload("res://workshop/service_menu.gd")
+const MenuFilm = preload("res://menu/drift_film.tscn")
 const Workshop = preload("res://workshop/garage.tscn")
 const StageCourse = preload("res://stages/stage_course.gd")
 const Landscape = preload("res://stages/landscape.gd")
@@ -43,7 +44,14 @@ var pivots = []
 var steering: Node3D
 var views = {}
 var save_data = ConfigFile.new()
-var state = "menu"
+var menu_film
+var state = "menu":
+	set(value):
+		if state == "menu" and value != "menu" and menu_film:
+			menu_film.hide()
+			$Sun.show()
+			camera.make_current()
+		state = value
 var paused_from = ""
 var settings_parent = "menu"
 var countdown: float
@@ -216,6 +224,14 @@ func main_menu(selected = 0):
 	preview.hide()
 	leave_workshop()
 	state = "menu"
+	if not menu_film:
+		menu_film = MenuFilm.instantiate()
+		menu_film.position = Vector3(-26000,0,-26000)
+		add_child(menu_film)
+		menu_film.build($Track,course.data.cars.groupB,$WorldEnvironment.environment)
+	menu_film.show()
+	$Sun.hide()
+	menu_film.lens.make_current()
 	reset_race()
 	ui.set_hud(false)
 	var title = catalog.entries[course.id].title+(" · Bergprüfung" if course.open_stage else " · 3 Runden")
@@ -398,7 +414,8 @@ func _physics_process(dt):
 	if state == "garage":
 		service.advance(dt)
 		return
-	if state in ["menu","settings","tracks"]:
+	if state == "menu": return
+	if state in ["settings","tracks"]:
 		if not course.open_stage: scenery.update_people(dt,car)
 		return
 	if state == "finished": return
@@ -506,6 +523,9 @@ func _process(dt):
 	$Sound.synthesize(service.bench.motor if testing else car,testing or state in ["countdown","racing","finished"],dt)
 	if state == "paused" or (state == "settings" and settings_parent == "paused"): return
 	ghost.show_at(elapsed-lap_start,state in ["countdown","racing"],car,dt)
+	if state == "menu":
+		menu_film.advance(dt)
+		return
 	var k = car.spec.cameraScale
 	var center = model.position
 	if state == "garage":
@@ -520,7 +540,7 @@ func _process(dt):
 		camera.fov = 52
 		snap = true
 		return
-	if state in ["menu","settings","tracks"]:
+	if state in ["settings","tracks"]:
 		orbit += 0.25*dt
 		var target = center+Vector3.UP*12*k
 		camera.position = target+Vector3(cos(orbit)*cos(0.27),sin(0.27),sin(orbit)*cos(0.27))*135*k
