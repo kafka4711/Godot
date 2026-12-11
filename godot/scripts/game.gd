@@ -22,6 +22,7 @@ const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"
 const PAUSE = [["resume","Weiterfahren"],["drive","Neustart"],["settings","Einstellungen"],["main","Hauptmenü"]]
 const HELP = "↑ / W   Gas     ↓ / S   Bremsen und rückwärts\n← → / A D   Lenken     Leertaste   Handbremse\nC   Kamera     V halten   Rückblick     M   Ton\nQ / E   Schalten (Manuell)     R   Checkpoint     P / Esc   Pause\nGamepad   R2 / L2 Gas und Bremse · R1 / L1 Schalten · ✕ Handbremse\nKreuz ← → Kamera · ↓ Rückblick · ↑ Einstellungen"
 
+var staged_start = false
 var save_path = "user://rallye.cfg"
 var circuit = Course.new()
 var course = circuit
@@ -69,6 +70,12 @@ var inputs = {"steer":0.0,"gas":0.0,"brake":0.0,"handbrake":false}
 @onready var camera = $Camera
 
 func _ready():
+	if not staged_start:
+		prepare_landscape()
+		prepare_vehicle()
+		prepare_menu()
+
+func prepare_landscape(feedback = Callable()):
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		var daylight = $WorldEnvironment.environment
 		daylight.ssao_enabled = true
@@ -78,17 +85,21 @@ func _ready():
 		daylight.ambient_light_energy = 0.88
 		$Sun.light_energy = 1.48
 	save_data.load(save_path)
-	var id = save_data.get_value("garage","car","groupB")
 	var forest_floor = preload("res://landscape/terrain_material.gd").create()
 	for i in range(2,7): $Track.get_node("Teil%d" % i).material_override = forest_floor
 	var forest_cover = Landscape.new()
 	$Track.add_child(forest_cover)
-	forest_cover.dress_circuit(course)
+	await forest_cover.dress_circuit(course,feedback)
 	scenery = Scenery.new(course,$Track)
+
+func prepare_vehicle():
+	var id = save_data.get_value("garage","car","groupB")
 	add_child(ghost)
 	ghost.setup(course,save_path)
 	ghost.set_enabled(save_data.get_value("settings","ghost",true))
 	select_car(id if MODELS.has(id) else "groupB")
+
+func prepare_menu(feedback = Callable()):
 	ui.setup(course)
 	service = ServiceMenu.new(self)
 	ui.hint_provider = service.hint
@@ -98,7 +109,7 @@ func _ready():
 	preview.hide()
 	ui.selection_changed.connect(preview_track)
 	var track_id = save_data.get_value("rennen","strecke","circuit")
-	if catalog.entries.has(track_id): select_course(track_id)
+	if catalog.entries.has(track_id): await select_course(track_id,feedback)
 	main_menu()
 
 func select_car(id):
@@ -127,7 +138,7 @@ func configure_physics(id):
 	car.steer_assist = save_data.get_value("settings","assist",true)
 	car.manual = save_data.get_value("settings","manual",false)
 
-func select_course(track_id):
+func select_course(track_id, feedback = Callable()):
 	if course.id == track_id: return
 	if landscape:
 		remove_child(landscape)
@@ -139,7 +150,7 @@ func select_course(track_id):
 		course = StageCourse.new(catalog.entries[track_id])
 		landscape = Landscape.new()
 		add_child(landscape)
-		landscape.setup(course,$Track)
+		await landscape.setup(course,$Track,feedback)
 		stage_environment = $WorldEnvironment.environment.duplicate()
 		stage_environment.fog_depth_begin = 3500
 		stage_environment.fog_depth_end = 85000

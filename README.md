@@ -201,7 +201,7 @@ Three.js wird bewusst als klassische Skriptdatei (`lib/three.min.js`) eingebunde
 
 ## An der Godot-Fassung mitarbeiten
 
-Die Hauptszene ist `godot/main.tscn`. Die Skripte in `godot/scripts/` trennen Vierradphysik (`car.gd`), Streckenabfragen und Höhenmodell (`course.gd`), Rennablauf (`game.gd`), Geisterauto (`ghost_lap.gd` für Aufzeichnung, `ghost.gd` für Speicher und Darstellung), Eingabe von Tastatur und Gamepad (`controls.gd`), Darstellung und Audio. Die Physik behält den Maßstab von 10,5 Streckeneinheiten pro Meter und rechnet bei 60 Physiktakten pro Sekunde mit vier Teilschritten pro Takt.
+Beim Start zeigt `godot/startup/loading.tscn` den Ladefortschritt bis zum Hauptmenü. Die Startkarte kombiniert den Streckenverlauf der Maryhill Loops mit dem vorhandenen NAIP-Luftbild (USDA, Public Domain in den USA). Die Spielszene ist `godot/main.tscn`. Die Skripte in `godot/scripts/` trennen Vierradphysik (`car.gd`), Streckenabfragen und Höhenmodell (`course.gd`), Rennablauf (`game.gd`), Geisterauto (`ghost_lap.gd` für Aufzeichnung, `ghost.gd` für Speicher und Darstellung), Eingabe von Tastatur und Gamepad (`controls.gd`), Darstellung und Audio. Die Physik behält den Maßstab von 10,5 Streckeneinheiten pro Meter und rechnet bei 60 Physiktakten pro Sekunde mit vier Teilschritten pro Takt.
 
 Die gepackten Godot-Szenen unter `godot/assets/` übernehmen Geometrien, Materialien, Lackierungen, Kennzeichen, Startnummern und Platzierung aus der Browserfassung. Gleiche Objekte verwenden Godots `MultiMesh`. Die Fahrzeugmodelle wurden zusätzlich in das Godot-Szenenformat umgewandelt. Urheber, Lizenzen und frühere Bearbeitungen stehen oben unter **Fahrzeugmodelle**. Die Ziele und Prioritäten stehen weiterhin in [ROADMAP.md](ROADMAP.md).
 
