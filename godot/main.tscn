@@ -17,6 +17,14 @@ shader = ExtResource("6")
 sky_material = SubResource("SkyMaterial")
 
 [sub_resource type="Environment" id="Environment"]
+ssao_radius = 6.0
+ssao_intensity = 1.15
+ssr_max_steps = 32
+glow_intensity = 0.38
+glow_hdr_threshold = 1.20
+volumetric_fog_density = 0.00007
+volumetric_fog_length = 850.0
+volumetric_fog_sky_affect = 0.08
 adjustment_enabled = true
 adjustment_color_correction = ExtResource("Vivid")
 background_mode = 2
@@ -25,7 +33,7 @@ ambient_light_source = 2
 ambient_light_color = Color(0.85, 0.89, 0.98, 1)
 ambient_light_sky_contribution = 0.0
 ambient_light_energy = 0.61
-reflected_light_source = 3
+reflected_light_source = 2
 fog_enabled = true
 fog_light_color = Color(0.81, 0.89, 0.94, 1)
 fog_sky_affect = 0.07

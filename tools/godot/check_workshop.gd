@@ -60,6 +60,17 @@ func dynamics(base):
 
 func run():
 	open_game()
+	var gi = game.workshop.get_node("Raumlicht")
+	var bindings = gi.light_data.get_user_count()
+	var bound = 0
+	for i in bindings:
+		var panel = gi.get_node_or_null(gi.light_data.get_user_path(i))
+		if panel is MeshInstance3D and panel.mesh is BoxMesh and panel.mesh.add_uv2: bound += 1
+	check(bound > 0 and bound == bindings and not gi.light_data.get_lightmap_textures().is_empty(),
+		"Der Werkstatt-Lichtatlas erreicht alle beim Backen gespeicherten Flächen")
+	# Der Headless-Treiber speichert keine Lichtproben im RenderingServer.
+	if DisplayServer.get_name() != "headless":
+		check(not gi.light_data.get("probe_data").points.is_empty(),"Lichtproben für das Fahrzeug geladen")
 	var base = game.course.data.cars.groupB
 	check(game.workshop.is_visible_in_tree() and not game.get_node("Track").visible and game.camera.environment == game.workshop.environment,"Werkstatt, Fahrzeug und Innenbeleuchtung aktiv")
 	game.handle_key(KEY_DOWN)

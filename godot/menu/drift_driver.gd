@@ -1,0 +1,68 @@
+extends RefCounted
+## Der Menüfahrer bedient dieselben Pedale und dieselbe Lenkung wie ein Spieler.
+const Car = preload("res://scripts/car.gd")
+const Setup = preload("res://workshop/setup.gd")
+const STEP = 1.0 / 60.0
+const S = Car.SCALE
+const SPEED_LIMIT = 18.0
+const CORNER_ACCELERATION = 5.8
+const BRAKING_DECELERATION = 2.6
+const BRAKING_PREVIEW = [0.0,6.0,13.0,21.0]
+var road
+var surfaces: Dictionary
+var car
+var progress = 0.0
+var slip_angle = 0.0
+var slope = Vector2.ZERO
+var inputs = {"steer":0.0,"gas":0.0,"brake":0.0,"handbrake":false}
+var handbrake_left = 0.0
+var entry_armed = true
+
+func _init(track, spec, ground):
+	road = track
+	surfaces = ground
+	car = Car.new(Setup.build(spec,{}))
+	var start = road.center(0)
+	var direction = road.direction(0)
+	car.reset(Vector2(start.x,start.z)*S,atan2(direction.z,direction.x))
+
+func curvature(distance):
+	var before = road.direction(distance-3)
+	var after = road.direction(distance+3)
+	return atan2(before.x*after.z-before.z*after.x,before.dot(after))/6.0
+
+func drive():
+	var position = Vector2(car.x,car.y)/S
+	var speed = car.speed/S
+	var lookahead = clampf(3.0+speed*0.44,4.0,12.0)
+	var target = road.center(progress+lookahead)
+	var aim = Vector2(target.x,target.z)-position
+	var angle = wrapf(aim.angle()-car.heading,-PI,PI)
+	var bend = curvature(progress+lookahead*0.55)
+	# Beim Einlenken die Hinterachse kurz entlasten. Nach dem Lösen fängt die Lenkung das Heck ab.
+	if absf(bend) < 0.039: entry_armed = true
+	if entry_armed and absf(bend) > 0.052 and speed > 8.5:
+		handbrake_left = 0.6
+		entry_armed = false
+	inputs.handbrake = handbrake_left > 0
+	handbrake_left = maxf(0,handbrake_left-STEP)
+	inputs.steer = clampf(angle*3.3 + bend*1.8 + slip_angle*0.50 - car.yaw_rate*0.12,-1,1)
+	var demand = corner_speed()-speed
+	inputs.brake = clampf((-demand-0.18)*0.45,0,1)
+	inputs.gas = 0.0 if inputs.handbrake or inputs.brake > 0 else clampf(0.14+demand*0.48,0,1)
+	var center = road.center(progress)
+	var distance = position.distance_to(Vector2(center.x,center.z))
+	var surface = surfaces.road if distance < road.ROAD_EDGE else (surfaces.verge if distance < road.VERGE_EDGE else surfaces.grass)
+	slope = Vector2(road.elevation(position.x+0.5,position.y)-road.elevation(position.x-0.5,position.y),
+		road.elevation(position.x,position.y+0.5)-road.elevation(position.x,position.y-0.5))
+	car.update(STEP,inputs,surface,slope)
+	progress = road.route.get_closest_offset(Vector3(car.x,0,car.y)/S)
+	slip_angle = atan2(car.lateral_speed,maxf(car.forward_speed,0.1))
+
+func corner_speed():
+	# Aus Kurvenradius und Bremsweg das zulässige Anfahrtempo in m/s bestimmen.
+	var target_speed = SPEED_LIMIT
+	for offset in BRAKING_PREVIEW:
+		var radius_inv = maxf(absf(curvature(progress+offset)),0.01)
+		target_speed = minf(target_speed,sqrt(CORNER_ACCELERATION/radius_inv + 2.0*BRAKING_DECELERATION*offset))
+	return target_speed

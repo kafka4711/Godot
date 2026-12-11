@@ -2,6 +2,8 @@
 
 Rallye 3D ist ein natives Godot-Spiel (GDScript). **Weiterentwickelt wird nur noch die Godot-Fassung.** Die ursprüngliche Browserfassung mit [Three.js](https://threejs.org/) liegt weiter im Repository: Aus ihr erzeugt der Konverter Strecke, Modelle und Fahrzeugdaten der Godot-Fassung, und ihre Fahrphysik ist die Referenz für den Physiktest. Der letzte Stand der reinen Browserfassung ist als Branch `archiv/browserfassung` und Tag `browserfassung-final` gesichert.
 
+Im Hauptmenü driftet der Gruppe-B-Wagen in Zeitlupe über die Schieferkehre, einen eigens entworfenen, rund 200 Meter langen Schotterkurs. Der Menüfahrer bremst vor der Kehre an, zieht kurz die Handbremse und lenkt gegen, sobald das Heck ausbricht. Reifenkräfte, Raddrehzahlen und Lastwechsel berechnet dieselbe Physik wie im Rennen. [Sechs Sekunden aus dem Hauptmenü ansehen](docs/menue-schieferkehre.webp)
+
 Wähle zwischen drei Runden auf der Schotterpiste, einem kurzen Asphaltanstieg auf den Maryhill Loops und der klassischen Schotterfahrt zum Gipfel des Pikes Peak.
 
 ## Mit Godot spielen
@@ -68,11 +70,13 @@ Die Mittellinien und Geländemodelle beruhen auf öffentlichen US-Bundesdaten vo
 
 ## Grafikpipeline und Farbabstimmung
 
-Godot 4.7.2 nutzt den Compatibility-Renderer mit 2× MSAA. Strecke und Werkstatt verwenden Materialien mit Rauheit und Oberflächenrelief, Echtzeitschatten und eine gemeinsame 3D-LUT. Draußen kommen der prozedurale Himmel und Tiefennebel hinzu. Die Werkstatt nutzt filmisches Tonemapping, eine lokale Reflexionssonde und vorberechnete Umgebungsabschattung am Boden.
+Auf dem Desktop rendert Godot 4.7.2 mit Forward+. Temporale Kantenglättung (TAA) beruhigt feine Konturen während der Fahrt. SSAO betont den Kontakt zwischen Fahrzeug, Bühne und Boden. Screen-Space-Reflexionen ergänzen die Spiegelungen auf Lack und Metall. Bloom lässt helle Lichtquellen leicht überstrahlen. Auf der Strecke ergänzt dünner volumetrischer Nebel den Tiefennebel in der Ferne. Der Webexport und die Mobilkonfiguration nutzen Compatibility mit 2× MSAA. [Dieselben Kamerapositionen in beiden Renderern](docs/forward-plus.jpg)
 
 Die LUT verstärkt vor allem gedeckte Farbtöne und erhöht den Mitteltonkontrast leicht. Grau bleibt neutral. Die Farbanpassung erfolgt nach dem Tonemapping der 3D-Szene. HUD und Menüs liegen darüber. Das RGB-Raster mit 33 × 33 × 33 Einträgen ist als verlustfreie Texture3D eingebunden und lässt sich mit `python tools/godot/bake_color_lut.py` (Pillow) neu erzeugen. [Vergleichsbilder aus dem Spiel](docs/farbabstimmung.jpg)
 
-Bildschirmbasierte Umgebungsabschattung (SSAO), Bloom und gebackene indirekte Beleuchtung per LightmapGI sind bisher ungenutzt. Gerade in der Garage könnte eine Lightmap zurückgeworfenes Licht an Wänden und Geräten abbilden. Für volumetrischen Nebel, Screen-Space-Reflexionen und temporale Kantenglättung (TAA) wäre bei den integrierten Godot-Verfahren ein Forward+-Renderpfad erforderlich. [Godots Renderer-Vergleich](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html)
+Das indirekte Werkstattlicht ist mit drei Lichtreflexionen vorberechnet. Boden, Decke, Wände und Bühnenbleche haben eigene UV2-Koordinaten für den Lichtatlas. Lichtproben entlang der Bühne beleuchten das Fahrzeug beim Wechsel. Direkte Beleuchtung und lokale Reflexionssonde bleiben dynamisch.
+
+Nach einem Umbau erzeugt `godot --path godot --script ../tools/godot/bake_workshop_gi.gd` die temporäre Szene `res://workshop/gi_backszene.tscn`. Im Godot-Editor diese Szene öffnen, den Knoten **Raumlicht** auswählen und **Lightmaps backen** anklicken. Das Spiel lädt den aktualisierten Atlas aus `workshop/raumlicht.exr` und die Flächenzuordnung und Lichtproben aus `workshop/raumlicht.lmbake`. Beide Dateien gehören mit den Import-Einstellungen ins Repository.
 
 ## Werkstatt in Godot
 
@@ -199,7 +203,7 @@ Three.js wird bewusst als klassische Skriptdatei (`lib/three.min.js`) eingebunde
 
 ## An der Godot-Fassung mitarbeiten
 
-Die Hauptszene ist `godot/main.tscn`. Die Skripte in `godot/scripts/` trennen Vierradphysik (`car.gd`), Streckenabfragen und Höhenmodell (`course.gd`), Rennablauf (`game.gd`), Geisterauto (`ghost_lap.gd` für Aufzeichnung, `ghost.gd` für Speicher und Darstellung), Eingabe von Tastatur und Gamepad (`controls.gd`), Darstellung und Audio. Die Physik behält den Maßstab von 10,5 Streckeneinheiten pro Meter und rechnet bei 60 Physiktakten pro Sekunde mit vier Teilschritten pro Takt.
+Beim Start zeigt `godot/startup/loading.tscn` den Ladefortschritt bis zum Hauptmenü. Die Startkarte kombiniert den Streckenverlauf der Maryhill Loops mit dem vorhandenen NAIP-Luftbild (USDA, Public Domain in den USA). Die Spielszene ist `godot/main.tscn`. Die Skripte in `godot/scripts/` trennen Vierradphysik (`car.gd`), Streckenabfragen und Höhenmodell (`course.gd`), Rennablauf (`game.gd`), Geisterauto (`ghost_lap.gd` für Aufzeichnung, `ghost.gd` für Speicher und Darstellung), Eingabe von Tastatur und Gamepad (`controls.gd`), Darstellung und Audio. Die Physik behält den Maßstab von 10,5 Streckeneinheiten pro Meter und rechnet bei 60 Physiktakten pro Sekunde mit vier Teilschritten pro Takt.
 
 Die gepackten Godot-Szenen unter `godot/assets/` übernehmen Geometrien, Materialien, Lackierungen, Kennzeichen, Startnummern und Platzierung aus der Browserfassung. Gleiche Objekte verwenden Godots `MultiMesh`. Die Fahrzeugmodelle wurden zusätzlich in das Godot-Szenenformat umgewandelt. Urheber, Lizenzen und frühere Bearbeitungen stehen oben unter **Fahrzeugmodelle**. Die Ziele und Prioritäten stehen weiterhin in [ROADMAP.md](ROADMAP.md).
 

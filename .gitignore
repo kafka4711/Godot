@@ -10,3 +10,4 @@ models/*.png
 __pycache__/
 godot/.godot/
 build/godot-web/
+godot/workshop/gi_backszene.tscn
