@@ -1,0 +1,72 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://menu/drift_film.gd" id="Film"]
+[ext_resource type="Script" path="res://menu/gravel_loop.gd" id="Road"]
+[ext_resource type="PackedScene" path="res://assets/groupB.scn" id="Car"]
+
+[ext_resource type="Shader" path="res://menu/plume.gdshader" id="DustShader"]
+
+[sub_resource type="FastNoiseLite" id="DustNoise"]
+frequency = 0.035
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="Billows"]
+width = 128
+height = 128
+seamless = true
+noise = SubResource("DustNoise")
+
+[sub_resource type="ShaderMaterial" id="Dust"]
+shader = ExtResource("DustShader")
+shader_parameter/turbulence = SubResource("Billows")
+
+[sub_resource type="Gradient" id="Penumbra"]
+offsets = PackedFloat32Array(0, 0.58, 1)
+colors = PackedColorArray(0.13, 0.10, 0.08, 0.65, 0.13, 0.10, 0.08, 0.47, 0.13, 0.10, 0.08, 0)
+
+[sub_resource type="GradientTexture2D" id="Contact"]
+gradient = SubResource("Penumbra")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Shade"]
+shading_mode = 0
+transparency = 1
+albedo_texture = SubResource("Contact")
+
+[sub_resource type="PlaneMesh" id="Underside"]
+size = Vector2(47, 23)
+material = SubResource("Shade")
+
+[node name="Menuefilm" type="Node3D"]
+script = ExtResource("Film")
+dust_material = SubResource("Dust")
+
+[node name="Schieferkehre" type="Node3D" parent="."]
+script = ExtResource("Road")
+
+[node name="GruppeB" parent="." instance=ExtResource("Car")]
+
+[node name="Bodenkontakt" type="MeshInstance3D" parent="GruppeB"]
+position = Vector3(0, 0.45, 0)
+mesh = SubResource("Underside")
+cast_shadow = 0
+
+[node name="Abendsonne" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.49, -1.38, 0)
+light_color = Color(1.0, 0.87, 0.72, 1)
+light_energy = 1.23
+shadow_enabled = true
+directional_shadow_max_distance = 1450.0
+
+[node name="Staub" type="MultiMeshInstance3D" parent="."]
+cast_shadow = 0
+
+[node name="Splitt" type="MultiMeshInstance3D" parent="."]
+cast_shadow = 0
+
+[node name="Filmkamera" type="Camera3D" parent="."]
+near = 0.6
+far = 6200.0
+fov = 40.0
