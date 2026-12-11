@@ -12,6 +12,7 @@ var config: ConfigFile
 var path: String
 var save_timer: SceneTreeTimer
 var available: bool
+var embedded: bool
 var browser_fullscreen = false
 var windowed_size: Vector2i
 var last_mode = Window.MODE_WINDOWED
@@ -20,7 +21,9 @@ func _init(target: Window, data: ConfigFile, save_path: String):
 	window = target
 	config = data
 	path = save_path
-	available = OS.has_feature("pc") and DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor()
+	var desktop = OS.has_feature("pc") and DisplayServer.get_name() != "headless"
+	embedded = desktop and Engine.is_embedded_in_editor()
+	available = desktop and not embedded
 	if OS.has_feature("web"):
 		browser_fullscreen = JavaScriptBridge.get_interface("document").fullscreenEnabled == true
 	if not available: return
@@ -58,6 +61,7 @@ func observe():
 		windowed_size = window.size
 
 func fullscreen():
+	if embedded: return config.get_value("display","mode",Window.MODE_WINDOWED) == Window.MODE_FULLSCREEN
 	return window.mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
 
 func max_client_size():
@@ -65,17 +69,26 @@ func max_client_size():
 	var frame = (window.get_size_with_decorations()-window.size).max(Vector2i.ZERO)
 	return (work.size-frame).max(Vector2i.ONE)
 
+func selected_size() -> Vector2i:
+	if not embedded: return window.size
+	var saved = config.get_value("display","window_size",window.content_scale_size)
+	return saved if saved is Vector2i and saved.x > 0 and saved.y > 0 else window.content_scale_size
+
 func resolutions():
-	if not available or fullscreen(): return [window.size]
+	var current = selected_size()
+	if (not available and not embedded) or fullscreen(): return [current]
 	var sizes = []
 	var limit = max_client_size()
 	for preset in PRESETS:
 		if preset.x <= limit.x and preset.y <= limit.y: sizes.append(preset)
-	if window.size not in sizes: sizes.append(window.size)
+	if current not in sizes: sizes.append(current)
 	sizes.sort()
 	return sizes
 
 func resize_window(requested: Vector2i):
+	if embedded:
+		config.set_value("display","window_size",requested)
+		return
 	if window.mode != Window.MODE_WINDOWED: window.mode = Window.MODE_WINDOWED
 	window.size = requested.clamp(Vector2i.ONE,max_client_size())
 	var work = DisplayServer.screen_get_usable_rect(window.current_screen)
@@ -87,6 +100,9 @@ func resize_window(requested: Vector2i):
 
 func set_fullscreen(enabled: bool):
 	if enabled == fullscreen(): return
+	if embedded:
+		config.set_value("display","mode",Window.MODE_FULLSCREEN if enabled else Window.MODE_WINDOWED)
+		return
 	if browser_fullscreen:
 		window.mode = Window.MODE_FULLSCREEN if enabled else Window.MODE_WINDOWED
 		return
