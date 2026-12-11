@@ -1,6 +1,8 @@
 extends Node3D
 
 const Car = preload("res://scripts/car.gd")
+const Setup = preload("res://workshop/setup.gd")
+const ServiceMenu = preload("res://workshop/service_menu.gd")
 const Workshop = preload("res://workshop/garage.tscn")
 const Course = preload("res://scripts/course.gd")
 const Scenery = preload("res://scripts/scenery.gd")
@@ -23,6 +25,7 @@ var scenery
 var ghost = Ghost.new()
 var controls = Controls.new()
 var workshop
+var service
 var model: Node3D
 var body: Node3D
 var wheels = []
@@ -65,6 +68,8 @@ func _ready():
 	ghost.set_enabled(save_data.get_value("settings","ghost",true))
 	select_car(id if MODELS.has(id) else "groupB")
 	ui.setup(course)
+	service = ServiceMenu.new(self)
+	ui.hint_provider = service.hint
 	ui.action.connect(menu_action)
 	main_menu()
 
@@ -72,9 +77,7 @@ func select_car(id):
 	if model:
 		remove_child(model)
 		model.queue_free()
-	car = Car.new(course.data.cars[id])
-	car.steer_assist = save_data.get_value("settings","assist",true)
-	car.manual = save_data.get_value("settings","manual",false)
+	configure_physics(id)
 	ghost.set_car(car.spec,MODELS[id])
 	model = MODELS[id].instantiate()
 	add_child(model)
@@ -88,6 +91,11 @@ func select_car(id):
 	for key in course.data.views[id]:
 		var v = course.data.views[id][key]
 		views[key] = Vector3(v[0],v[1],v[2])
+
+func configure_physics(id):
+	car = Car.new(Setup.build(course.data.cars[id],save_data.get_value("abstimmung",id,{})))
+	car.steer_assist = save_data.get_value("settings","assist",true)
+	car.manual = save_data.get_value("settings","manual",false)
 
 func place_car(index):
 	car.reset(course.points[index],course.direction(index))
@@ -116,6 +124,7 @@ func reset_race():
 
 func leave_workshop():
 	if not workshop or not workshop.visible: return
+	service.close()
 	workshop.hide()
 	$Track.show()
 	$Sun.show()
@@ -153,9 +162,7 @@ func garage():
 	model.position = workshop.fit_car(car.spec)
 	model.rotation = Vector3.ZERO
 	body.rotation = Vector3.ZERO
-	ui.menu("GARAGE",car.spec.name,[["switch","←   Fahrzeug wechseln   →"],["main","Zurück"]],
-		"%s\nBeste Runde   %s     Rennen   %s\nMaus ziehen zum Drehen · Esc / Enter zurück" % [
-		car.spec.description,ui.record_text(record("best_lap")),ui.record_text(record("best_race"))],0,true)
+	service.overview()
 
 func pause_menu(selected = 0):
 	state = "paused"
@@ -208,22 +215,26 @@ func menu_action(id):
 			state = paused_from
 			ui.panel.hide()
 			snap = true
+		_:
+			if state == "garage": service.action(id)
 
 func persist():
-	if save_data.save(save_path) != OK: message("Spielstand konnte nicht gespeichert werden.",3)
+	if save_data.save(save_path) == OK: return true
+	message("Spielstand konnte nicht gespeichert werden.",3)
+	return false
 
 func record(key):
 	return save_data.get_value(car.spec.id,key,0.0)
 
 func _input(event):
 	if not is_node_ready(): return
-	if state == "garage" and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+	if state == "garage" and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT and not ui.panel.get_global_rect().has_point(event.position):
 		orbit += event.relative.x*0.007
 		orbit_pitch = clampf(orbit_pitch+event.relative.y*0.007,0.06,0.48)
 		orbit_idle = 0
 	var stick_step = controls.track(event)
 	var in_menu = state not in ["countdown","racing"]
-	if stick_step != KEY_NONE and in_menu and state != "garage":
+	if stick_step != KEY_NONE and in_menu:
 		handle_key(stick_step)
 		return
 	if event is InputEventJoypadButton:
@@ -263,8 +274,7 @@ func handle_key(key):
 		snap = true
 		message(CAMERAS[camera_mode],0.9)
 	elif state == "garage":
-		if key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]: menu_action("switch")
-		elif key in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER]: main_menu(1)
+		service.key(key)
 	elif key in [KEY_ESCAPE,KEY_P] and state in ["countdown","racing","paused"]:
 		if state == "paused": menu_action("resume")
 		else:
@@ -289,7 +299,9 @@ func _physics_process(dt):
 	if message_time > 0:
 		message_time -= dt
 		if message_time <= 0: message("",0)
-	if state == "garage": return
+	if state == "garage":
+		service.advance(dt)
+		return
 	if state in ["menu","settings"]:
 		scenery.update_people(dt,car)
 		return
@@ -367,12 +379,13 @@ func pose(dt):
 	model.rotation = Vector3(car.ground_roll,-car.heading,car.ground_pitch)
 	body.rotation = Vector3(car.body_roll*1.6,0,car.body_pitch*1.6)
 	for i in 4:
-		if i < 2: pivots[i].rotation.y = -car.steer_angle
+		pivots[i].rotation.y = -car.steer_wheel[i]
 		wheels[i].rotation.z -= car.wheel_omega[i]*dt
 	if steering: steering.rotation.x = car.steer_angle*car.spec.steeringRatio
 
 func _process(dt):
-	$Sound.synthesize(car,state in ["countdown","racing","finished"],dt)
+	var testing = state == "garage" and service.bench.running
+	$Sound.synthesize(service.bench.motor if testing else car,testing or state in ["countdown","racing","finished"],dt)
 	if state == "paused" or (state == "settings" and settings_parent == "paused"): return
 	ghost.show_at(elapsed-lap_start,state in ["countdown","racing"],car,dt)
 	var k = car.spec.cameraScale

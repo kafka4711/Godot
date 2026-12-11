@@ -9,6 +9,8 @@ var root = Control.new()
 var panel = PanelContainer.new()
 var stack = VBoxContainer.new()
 var buttons: Array[Button] = []
+var hint_provider: Callable
+var parameter_help: Label
 var selected = 0
 var map = Map.new()
 var timing = Label.new()
@@ -92,6 +94,7 @@ func set_hud(on):
 	for item in [times_panel,dash_panel,map]: item.visible = on
 
 func menu(title, subtitle, entries, detail = "", preferred = 0, garage = false):
+	parameter_help = null
 	for child in stack.get_children():
 		stack.remove_child(child)
 		child.queue_free()
@@ -116,17 +119,48 @@ func menu(title, subtitle, entries, detail = "", preferred = 0, garage = false):
 		var number = buttons.size()
 		b.mouse_entered.connect(select.bind(number))
 		b.pressed.connect(func(): action.emit(b.get_meta("action")))
-		stack.add_child(b)
+		if entry.size() > 2:
+			var row = HBoxContainer.new()
+			stack.add_child(row)
+			row.add_child(b)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			for i in 2:
+				var stepper = Button.new()
+				stepper.text = "−" if i == 0 else "+"
+				stepper.custom_minimum_size.x = 40
+				stepper.disabled = not entry[4+i]
+				stepper.focus_mode = Control.FOCUS_NONE
+				stepper.mouse_entered.connect(select.bind(number))
+				stepper.pressed.connect(action.emit.bind(entry[2+i]))
+				row.add_child(stepper)
+		else: stack.add_child(b)
 		buttons.append(b)
 	if not garage: label(stack,"↑ ↓ wählen   ·   Enter bestätigen",13,LIGHT)
 	select(preferred)
 	panel.reset_size()
-	if garage: panel.offset_top = -panel.get_combined_minimum_size().y-22
+	if garage: fit_garage()
 	panel.reset_size()
+
+func fit_garage():
+	if not is_node_ready() or panel.anchor_top != 1: return
+	panel.offset_top = -panel.get_combined_minimum_size().y-22
+	panel.reset_size()
+
+func parameter_hint():
+	panel.custom_minimum_size.x = 410
+	parameter_help = label(stack,"",14,LIGHT)
+	parameter_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parameter_help.custom_minimum_size = Vector2(335,66)
+	parameter_help.size = parameter_help.custom_minimum_size
+	select(selected)
+	fit_garage()
 
 func select(index):
 	if buttons.is_empty(): return
 	selected = posmod(index,buttons.size())
+	if parameter_help:
+		parameter_help.text = hint_provider.call(buttons[selected].get_meta("action"))
+		fit_garage.call_deferred()
 	for i in buttons.size():
 		var active = i == selected
 		buttons[i].add_theme_stylebox_override("normal",box(GOLD if active else Color("#344044"),7))
