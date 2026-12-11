@@ -2,7 +2,9 @@ config_version=5
 
 [application]
 config/name="Rallye 3D – Schotterpiste"
-run/main_scene="res://main.tscn"
+run/main_scene="res://startup/loading.tscn"
+boot_splash/bg_color=Color(0.063, 0.11, 0.125, 1)
+boot_splash/image="res://startup/startkarte.png"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [display]

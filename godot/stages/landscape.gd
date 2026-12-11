@@ -6,7 +6,16 @@ var meshes = {}
 var batches = {}
 var rng = RandomNumberGenerator.new()
 
-func setup(stage, original):
+var loading_feedback: Callable
+var next_feedback_ms = 0
+
+func report_build(caption: String, point: int):
+	if Time.get_ticks_msec() < next_feedback_ms: return
+	await loading_feedback.call(caption, point, course.points.size())
+	next_feedback_ms = Time.get_ticks_msec() + 40
+
+func setup(stage, original, feedback = Callable()):
+	loading_feedback = feedback
 	course = stage
 	rng.seed = int(stage.meta.seed)
 	ground(original)
@@ -20,17 +29,18 @@ func setup(stage, original):
 	for style in [["post","e9e3cb"],["red","b44f38"],["dark","263634"],["steel","dadbce"]]:
 		meshes[style[0]] = BoxMesh.new()
 		meshes[style[0]].material = material(style[1])
-	populate()
-	roadside_cover()
+	await populate()
+	await roadside_cover()
 	if stage.meta.biome == "alpine":
-		forest_stands()
-		talus_fields()
-	else: steppe_meadows()
+		await forest_stands()
+		await talus_fields()
+	else: await steppe_meadows()
 	gate(0,"START")
 	gate(course.points.size()-1,"ZIEL")
 	for landmark in stage.meta.landmarks:
 		if landmark[0] == "wind": turbine(Vector2(landmark[1],landmark[2])*S)
 	flush()
+	loading_feedback = Callable()
 
 func material(color):
 	var m = StandardMaterial3D.new()
@@ -110,6 +120,7 @@ func ground_pos(p):
 func populate():
 	var alpine = course.meta.biome == "alpine"
 	for i in range(0,course.points.size()-1,2):
+		if loading_feedback.is_valid(): await report_build("Streckenausstattung",i)
 		var center = course.points[i]
 		var side = Vector2.from_angle(course.direction(i)).orthogonal()
 		for j in (5 if alpine else 2):
@@ -151,7 +162,8 @@ func make_habitat_meshes():
 	meshes.shrub = flora.plant(2,leaves)
 	meshes.distant_fir = flora.distant_fir(shapes)
 
-func dress_circuit(track):
+func dress_circuit(track, feedback = Callable()):
+	loading_feedback = feedback
 	course = track
 	var original = get_parent()
 	preload("res://landscape/spectators.gd").dress(original)
@@ -162,14 +174,16 @@ func dress_circuit(track):
 	add_child(preload("res://landscape/ridges.gd").circuit(course))
 	rng.seed = 70244
 	make_habitat_meshes()
-	roadside_cover()
+	await roadside_cover()
 	flush()
+	loading_feedback = Callable()
 
 func roadside_cover():
 	var alpine = course.open_stage and course.meta.biome == "alpine"
 	var half = course.data.roadWidth/(2*S)
 	var stride = 2 if course.open_stage else 1
 	for i in range(0,course.points.size()-1,stride):
+		if loading_feedback.is_valid(): await report_build("Streckenrand",i)
 		var side = Vector2.from_angle(course.direction(i)).orthogonal()
 		for sign_side in [-1,1]:
 			var p = course.points[i]+side*sign_side*(half+1.6+pow(rng.randf(),1.7)*21)*S
@@ -193,6 +207,7 @@ func roadside_cover():
 
 func forest_stands():
 	for i in range(0,course.points.size()-1,9):
+		if loading_feedback.is_valid(): await report_build("Bergwald",i)
 		var center = course.points[i]
 		var side = Vector2.from_angle(course.direction(i)).orthogonal()
 		for sign_side in [-1,1]:
@@ -212,6 +227,7 @@ func forest_stands():
 func talus_fields():
 	var width = course.meta.road_width
 	for i in range(0,course.points.size()-1,5):
+		if loading_feedback.is_valid(): await report_build("Geröllfelder",i)
 		var road = course.points[i]
 		if course.height_at(road.x,road.y)/S < 3430: continue
 		var side = Vector2.from_angle(course.direction(i)).orthogonal()
@@ -228,6 +244,7 @@ func talus_fields():
 
 func steppe_meadows():
 	for i in range(0,course.points.size()-1,2):
+		if loading_feedback.is_valid(): await report_build("Wiesen",i)
 		var side = Vector2.from_angle(course.direction(i)).orthogonal()
 		for direction in [-1,1]:
 			for band in 3:
