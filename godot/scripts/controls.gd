@@ -18,6 +18,29 @@ const STICK_DEADZONE = 0.15     # kleine Ausschläge des Sticks ignorieren
 const PEDAL_DEADZONE = 0.05     # Pedale liegen in Ruhe nicht immer genau bei 0
 const MENU_STICK = 0.6          # Stickausschlag, der in Menüs einen Schritt auslöst
 
+const DEFAULT_KEYS = {"key_gas":KEY_W,"key_brake":KEY_S,"key_left":KEY_A,"key_right":KEY_D,"key_handbrake":KEY_SPACE}
+const SHORTCUTS = [KEY_C,KEY_E,KEY_M,KEY_P,KEY_Q,KEY_R,KEY_V]
+var keys = DEFAULT_KEYS.duplicate()
+var stick_zone = STICK_DEADZONE
+var pedal_zone = PEDAL_DEADZONE
+
+static func key_name(code):
+	return "Leertaste" if code == KEY_SPACE else OS.get_keycode_string(code)
+
+static func can_bind(code):
+	return typeof(code) == TYPE_INT and (code == KEY_SPACE or (code >= KEY_0 and code <= KEY_9)
+		or (code >= KEY_A and code <= KEY_Z and code not in SHORTCUTS))
+
+func load_keys(saved):
+	keys = DEFAULT_KEYS.duplicate()
+	if not saved is Dictionary: return
+	var candidate = {}
+	for id in DEFAULT_KEYS:
+		var code = saved.get(id,DEFAULT_KEYS[id])
+		if not can_bind(code) or code in candidate.values(): return
+		candidate[id] = code
+	keys = candidate
+
 var stick_x = 0.0
 var stick_y = 0.0
 var gas_pedal = 0.0
@@ -50,15 +73,15 @@ static func deadzone(value, zone):
 
 ## Fahreingaben füllen; Tastatur und Gamepad addieren sich.
 func read(inputs, racing):
-	var key_left = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
-	var key_right = Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-	var key_gas = Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
-	var key_brake = Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
-	var steer = float(key_right)-float(key_left)+deadzone(stick_x,STICK_DEADZONE)
+	var key_left = Input.is_key_pressed(keys.key_left) or Input.is_key_pressed(KEY_LEFT)
+	var key_right = Input.is_key_pressed(keys.key_right) or Input.is_key_pressed(KEY_RIGHT)
+	var key_gas = Input.is_key_pressed(keys.key_gas) or Input.is_key_pressed(KEY_UP)
+	var key_brake = Input.is_key_pressed(keys.key_brake) or Input.is_key_pressed(KEY_DOWN)
+	var steer = float(key_right)-float(key_left)+deadzone(stick_x,stick_zone)
 	inputs.steer = clampf(steer,-1,1) if racing else 0.0
-	inputs.gas = maxf(float(key_gas),deadzone(gas_pedal,PEDAL_DEADZONE)) if racing else 0.0
-	inputs.brake = maxf(float(key_brake),deadzone(brake_pedal,PEDAL_DEADZONE)) if racing else 0.0
-	inputs.handbrake = racing and (Input.is_key_pressed(KEY_SPACE) or held(JOY_BUTTON_A))
+	inputs.gas = maxf(float(key_gas),deadzone(gas_pedal,pedal_zone)) if racing else 0.0
+	inputs.brake = maxf(float(key_brake),deadzone(brake_pedal,pedal_zone)) if racing else 0.0
+	inputs.handbrake = racing and (Input.is_key_pressed(keys.key_handbrake) or held(JOY_BUTTON_A))
 
 func look_back():
 	return Input.is_key_pressed(KEY_V) or held(JOY_BUTTON_DPAD_DOWN)
