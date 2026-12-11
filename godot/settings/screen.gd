@@ -203,7 +203,9 @@ func select(index, reveal = true):
 			r.arrows[0].disabled = items.size() <= 1 or (items.size() > 2 and pos == 0)
 			r.arrows[1].disabled = items.size() <= 1 or (items.size() > 2 and pos == items.size()-1)
 	hint.text = Preferences.OPTIONS[rows[selected].id][1]
-	if rows[selected].id == "window_size":
+	if prefs.game.display.embedded and rows[selected].id in ["window_mode","window_size"]:
+		hint.text = "Godot steuert die eingebettete Vorschau. Deine Auswahl gilt beim nächsten Start in einem eigenen Spielfenster."
+	elif rows[selected].id == "window_size":
 		if prefs.game.display.browser_fullscreen:
 			hint.text = "Im Web bestimmt der Browser die Größe der Spielfläche."
 		elif prefs.game.display.fullscreen():

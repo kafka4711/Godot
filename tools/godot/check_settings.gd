@@ -35,6 +35,21 @@ func run():
 	check(screen.visible and root.disable_3d and screen.tabs.size() == 4,"Motorraum und vier Reiter aus dem Hauptmenü")
 	tap(KEY_E)
 	var graphics = game.options.page(1)
+	if game.display.embedded:
+		var preview_size = root.size
+		var preview_mode = root.mode
+		var size_row = graphics.find("window_size")
+		var mode_row = graphics.find("window_mode")
+		check(size_row >= 0 and mode_row >= 0,"Beide Fensteroptionen im eingebetteten Grafikmenü")
+		screen.activate(size_row)
+		custom_size = game.display.selected_size()
+		screen.activate(mode_row)
+		var saved = ConfigFile.new()
+		check(saved.load(path) == OK and saved.get_value("display","mode",-1) == Window.MODE_FULLSCREEN
+			and saved.get_value("display","window_size",Vector2i.ZERO) == custom_size
+			and root.mode == preview_mode and root.size == preview_size,
+			"Vorschau speichert Modus und Größe für das eigenständige Fenster")
+		screen.activate(mode_row)
 	if game.display.available:
 		var size_row = graphics.find("window_size")
 		var mode_row = graphics.find("window_mode")
@@ -109,10 +124,10 @@ func run():
 	game.queue_free()
 	await process_frame
 	await process_frame
-	if custom_size != Vector2i.ZERO: root.size = Vector2i(800,500)
+	if custom_size != Vector2i.ZERO and not Engine.is_embedded_in_editor(): root.size = Vector2i(800,500)
 	load_game()
 	if custom_size != Vector2i.ZERO:
-		check(root.size == custom_size,"Fenstergröße aus Spielstand wiederhergestellt")
+		check(game.display.selected_size() == custom_size,"Fenstergröße aus Spielstand wiederhergestellt")
 	check(game.controls.keys.key_gas == KEY_F and is_equal_approx(game.controls.stick_zone,0.25)
 		and game.get_node("Sound").muted and root.msaa_3d == Viewport.MSAA_2X and Engine.max_fps == 30,"Gespeicherte Eingabe-, Grafik- und Soundwerte beim Neustart")
 	game.start_race()

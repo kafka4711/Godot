@@ -45,7 +45,7 @@ func _init(owner_game):
 	game = owner_game
 
 func page(tab):
-	if tab == 1 and (game.display.available or game.display.browser_fullscreen): return ["window_mode","window_size"]+PAGES[tab]
+	if tab == 1 and (game.display.available or game.display.embedded or game.display.browser_fullscreen): return ["window_mode","window_size"]+PAGES[tab]
 	return PAGES[tab]
 
 func choices(id):
@@ -56,7 +56,7 @@ func choices(id):
 
 func value(id):
 	if id == "window_mode": return game.display.fullscreen()
-	if id == "window_size": return game.display.window.size
+	if id == "window_size": return game.display.selected_size()
 	var saved = game.save_data.get_value("settings",id,OPTIONS[id][3])
 	if id == "tree_detail_m": return Woods.detail_metres
 	if OPTIONS[id][2] == SWITCH and typeof(saved) != TYPE_BOOL: return OPTIONS[id][3]
@@ -68,7 +68,9 @@ func title_for(id):
 	if id == "reset_keys": return "Standard"
 	var v = value(id)
 	if id == "window_mode": return "Randloses Vollbild" if v else ("Browserfenster" if game.display.browser_fullscreen else "Fenster")
-	if id == "window_size": return "%d × %d" % [v.x,v.y]
+	if id == "window_size":
+		if game.display.embedded and game.display.fullscreen(): return "Bildschirmauflösung"
+		return "%d × %d" % [v.x,v.y]
 	if id == "manual": return "Manuell" if v else "Automatik"
 	if typeof(v) == TYPE_BOOL: return "An" if v else "Aus"
 	if id == "frame_limit" and v == 0: return "Unbegrenzt"
