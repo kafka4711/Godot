@@ -8,6 +8,7 @@ const ROOM_LAYER = 2
 const SCALE = 10.5
 const DECK = 0.76
 @export var environment: Environment
+@export var light_data: LightmapGIData
 var materials = {}
 var batches = {}
 var shapes = {}
@@ -63,6 +64,10 @@ func glow(id, color, energy):
 	materials[id] = m
 
 func _ready():
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		environment.ssao_enabled = true
+		environment.ssr_enabled = true
+		environment.glow_enabled = true
 	shapes.box = BoxMesh.new()
 	shapes.cap = SphereMesh.new()
 	shapes.cap.radial_segments = 24
@@ -106,6 +111,10 @@ func _ready():
 	fixtures()
 	for key in batches:
 		var pieces = key.split(":")
+		if key in ["box:beton","box:kalk","box:sockel","box:riffel"]:
+			for i in batches[key].size():
+				add_lightmap_surface(pieces[1], i, batches[key][i])
+			continue
 		var mm = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = shapes[pieces[0]]
@@ -119,6 +128,27 @@ func _ready():
 		add_child(node)
 	batches.clear()
 	install_lighting()
+	var gi = LightmapGI.new()
+	gi.name = "Raumlicht"
+	# Reichweiten der Lampen und Positionen der Lichtproben sind in Welteinheiten.
+	gi.scale = Vector3.ONE / SCALE
+	gi.interior = true
+	gi.environment_mode = LightmapGI.ENVIRONMENT_MODE_DISABLED
+	gi.bounces = 3
+	gi.light_data = light_data
+	add_child(gi)
+
+func add_lightmap_surface(mat, index, pose):
+	var mesh = BoxMesh.new()
+	mesh.size = pose.basis.get_scale()
+	mesh.add_uv2 = true
+	var panel = MeshInstance3D.new()
+	panel.name = "Flaeche_%s_%d" % [mat, index]
+	panel.mesh = mesh
+	panel.material_override = materials[mat]
+	panel.layers = ROOM_LAYER
+	panel.transform = pose.orthonormalized()
+	add_child(panel)
 
 func fixtures():
 	for x in [-5.4,0.0,5.4]:
@@ -133,8 +163,10 @@ func spot(pos, target, tint, energy, angle, reach):
 	add_child(lamp)
 	lamp.global_transform = Transform3D(Basis.IDENTITY,to_global(pos))
 	lamp.look_at(to_global(target))
+	lamp.light_bake_mode = Light3D.BAKE_DYNAMIC
 	lamp.light_color = Color(tint)
-	lamp.light_energy = energy
+	# Im linearen Renderpfad muss die Distanzdämpfung den Weltmaßstab berücksichtigen.
+	lamp.light_energy = energy * (pow(SCALE,0.55) if RenderingServer.get_current_rendering_method() == "forward_plus" else 1.0)
 	lamp.spot_range = reach*SCALE
 	lamp.spot_angle = angle
 	lamp.spot_attenuation = 0.55
@@ -146,6 +178,7 @@ func install_lighting():
 	add_child(sun)
 	sun.global_transform = Transform3D(Basis.IDENTITY,global_position)
 	sun.rotation = Basis.looking_at(Vector3(0.38,-0.46,1).normalized()).get_euler()
+	sun.light_bake_mode = Light3D.BAKE_DYNAMIC
 	sun.light_color = Color("#fff1d2")
 	sun.light_energy = 0.90
 	sun.shadow_enabled = true
@@ -164,10 +197,11 @@ func install_lighting():
 	var fill = OmniLight3D.new()
 	add_child(fill)
 	fill.global_transform = Transform3D(Basis.IDENTITY,to_global(Vector3(-4.3,3.90,-4.4)))
+	fill.light_bake_mode = Light3D.BAKE_DYNAMIC
 	fill.omni_range = 14*SCALE
 	fill.omni_attenuation = 0.30
-	fill.light_energy = 0.62
-	fill.light_color = Color("#ffedc9")
+	fill.light_energy = 1.05 if RenderingServer.get_current_rendering_method() == "forward_plus" else 0.62
+	fill.light_color = Color("#fff4e6")
 	# Die Sonde erfasst nur die Halle. Lack und Chrom spiegeln sie auch beim Fahrzeugwechsel.
 	var probe = ReflectionProbe.new()
 	probe.size = Vector3(17.9,5.55,14.9)*SCALE
@@ -184,7 +218,8 @@ func install_lighting():
 
 func shell():
 	box("beton",0,-0.12,0,18,0.24,15)
-	box("stahl",0,5.65,0,18,0.16,15)
+	var ceiling = Transform3D(Basis.from_scale(Vector3(18,0.16,15)),Vector3(0,5.65,0))
+	add_lightmap_surface("stahl",0,ceiling)
 	for side in [-1,1]:
 		box("kalk",side*9,2.8,0,0.2,5.6,15)
 		box("sockel",side*8.88,0.71,0,0.05,1.42,15)

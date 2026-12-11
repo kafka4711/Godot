@@ -17,6 +17,8 @@ func bake():
 	root.add_child(room)
 	var triangles = PackedVector3Array()
 	for node in room.get_children():
+		if node is MeshInstance3D and node.mesh:
+			triangles.append_array(node.transform * node.mesh.get_faces())
 		if not node is MultiMeshInstance3D: continue
 		var m = node.multimesh
 		var faces = m.mesh.get_faces()

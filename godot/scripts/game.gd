@@ -69,6 +69,14 @@ var inputs = {"steer":0.0,"gas":0.0,"brake":0.0,"handbrake":false}
 @onready var camera = $Camera
 
 func _ready():
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		var daylight = $WorldEnvironment.environment
+		daylight.ssao_enabled = true
+		daylight.ssr_enabled = true
+		daylight.glow_enabled = true
+		daylight.volumetric_fog_enabled = true
+		daylight.ambient_light_energy = 0.88
+		$Sun.light_energy = 1.48
 	save_data.load(save_path)
 	var id = save_data.get_value("garage","car","groupB")
 	var forest_floor = preload("res://landscape/terrain_material.gd").create()
@@ -100,6 +108,8 @@ func select_car(id):
 	configure_physics(id)
 	ghost.set_car(car.spec,MODELS[id])
 	model = MODELS[id].instantiate()
+	for mesh in model.find_children("*","MeshInstance3D",true,false):
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	add_child(model)
 	body = model.find_child("Body")
 	steering = model.find_child("Steering")

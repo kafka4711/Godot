@@ -1,5 +1,6 @@
 shader_type spatial;
-uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// Die Gesteinskörnung moduliert die Helligkeit vor der Farbraumumrechnung.
+uniform sampler2D aggregate : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float half_width = 4.0;
 uniform bool asphalt = false;
 varying vec3 p;
