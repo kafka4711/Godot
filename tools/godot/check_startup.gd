@@ -7,7 +7,7 @@ func _initialize():
 	call_deferred("run")
 
 func isolate_save(node):
-	if node.scene_file_path == "res://main.tscn":
+	if node.scene_file_path == "res://startup/loading.tscn":
 		node.save_path = save_path
 
 func run():

@@ -8,6 +8,7 @@ const WORKSHOP_PATH = "res://workshop/garage.tscn"
 const Loader = preload("res://startup/packed_loader.gd")
 const GARAGE_SHOT_SECONDS = 2.25
 const StageCourse = preload("res://stages/stage_course.gd")
+const WindowDisplay = preload("res://settings/window_display.gd")
 const Preferences = preload("res://settings/preferences.gd")
 const SettingsScreen = preload("res://settings/screen.gd")
 const Landscape = preload("res://stages/landscape.gd")
@@ -28,7 +29,8 @@ const PAUSE = [["resume","Weiterfahren"],["drive","Neustart"],["settings","Einst
 const HELP = "↑ / %s   Gas     ↓ / %s   Bremsen und rückwärts\n← → / %s %s   Lenken     %s   Handbremse\nC   Kamera     V halten   Rückblick     M   Ton\nQ / E   Schalten (Manuell)     R   Checkpoint     P / Esc   Pause\nGamepad   R2 / L2 Gas und Bremse · R1 / L1 Schalten · ✕ Handbremse\nKreuz ← → Kamera · ↓ Rückblick · ↑ Einstellungen"
 
 var staged_start = false
-var save_path = "user://rallye.cfg"
+var save_path = WindowDisplay.SAVE_PATH
+var display
 var circuit = Course.new()
 var course = circuit
 var catalog
@@ -98,6 +100,7 @@ func _ready():
 		prepare_menu()
 
 func _exit_tree():
+	if display: display.flush()
 	if state == "settings": get_viewport().disable_3d = previous_disable_3d
 
 func prepare_landscape(feedback = Callable()):
@@ -109,7 +112,9 @@ func prepare_landscape(feedback = Callable()):
 		daylight.volumetric_fog_enabled = true
 		daylight.ambient_light_energy = 0.88
 		$Sun.light_energy = 1.48
-	save_data.load(save_path)
+	if not display:
+		save_data.load(save_path)
+		display = WindowDisplay.new(get_window(),save_data,save_path)
 	options = Preferences.new(self)
 	options.load_saved()
 	var forest_floor = preload("res://landscape/terrain_material.gd").create()
@@ -378,6 +383,7 @@ func stage_feedback(caption, point, total):
 	await iris.report(catalog.entries[course.id].title,caption+" aufbauen …",float(point)/total)
 
 func persist():
+	display.store()
 	if save_data.save(save_path) == OK: return true
 	message("Spielstand konnte nicht gespeichert werden.",3)
 	return false

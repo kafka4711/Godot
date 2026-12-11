@@ -17,6 +17,8 @@ const OPTIONS = {
 	"manual":["Schaltung","Manuell schaltest du mit Q und E oder den Schultertasten am Gamepad.",SWITCH,false,""],
 	"shake":["Kamerabewegung","Stärke der Erschütterungen durch Fahrbahn und Landungen.",LEVELS,100," %"],
 	"tree_detail_m":["Baumdetails bis","Reichweite der detaillierten Bäume. Danach beginnt die weiche Überblendung.",[],Woods.DEFAULT_DETAIL," m"],
+	"window_mode":["Fenstermodus","Randloses Vollbild nutzt die Auflösung des aktuellen Bildschirms.",[false,true],false,""],
+	"window_size":["Fensterauflösung","Größe der Spielfläche in Pixeln. Du kannst auch den Fensterrahmen ziehen.",[],Vector2i.ZERO,""],
 	"resolution":["3D-Auflösung","Interne Auflösung der 3D-Szene. Kleinere Werte entlasten die GPU.",[50,60,70,80,90,100],100," %"],
 	"antialiasing":["Kantenglättung","Glättet Kanten. Mehrfachabtastung (MSAA) kostet zusätzliche Grafikleistung.",["Standard","Aus","FXAA","MSAA 2×","MSAA 4×"],"Standard",""],
 	"frame_limit":["Bildratenlimit","Begrenzt die Bilder pro Sekunde. Das Display kann eine niedrigere Grenze setzen.",[0,30,60,90,120,144],0," FPS"],
@@ -42,12 +44,19 @@ var camera_shake = 1.0
 func _init(owner_game):
 	game = owner_game
 
+func page(tab):
+	if tab == 1 and (game.display.available or game.display.browser_fullscreen): return ["window_mode","window_size"]+PAGES[tab]
+	return PAGES[tab]
+
 func choices(id):
+	if id == "window_size": return game.display.resolutions()
 	if id == "antialiasing" and RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		return ["Standard","Aus","MSAA 2×","MSAA 4×"]
 	return tree_distances if id == "tree_detail_m" else OPTIONS[id][2]
 
 func value(id):
+	if id == "window_mode": return game.display.fullscreen()
+	if id == "window_size": return game.display.window.size
 	var saved = game.save_data.get_value("settings",id,OPTIONS[id][3])
 	if id == "tree_detail_m": return Woods.detail_metres
 	if OPTIONS[id][2] == SWITCH and typeof(saved) != TYPE_BOOL: return OPTIONS[id][3]
@@ -58,6 +67,8 @@ func title_for(id):
 	if id == "listen": return "Abspielen"
 	if id == "reset_keys": return "Standard"
 	var v = value(id)
+	if id == "window_mode": return "Randloses Vollbild" if v else ("Browserfenster" if game.display.browser_fullscreen else "Fenster")
+	if id == "window_size": return "%d × %d" % [v.x,v.y]
 	if id == "manual": return "Manuell" if v else "Automatik"
 	if typeof(v) == TYPE_BOOL: return "An" if v else "Aus"
 	if id == "frame_limit" and v == 0: return "Unbegrenzt"
@@ -71,7 +82,7 @@ func load_saved():
 
 func change(id, new_value):
 	apply(id,new_value)
-	game.save_data.set_value("settings",id,new_value)
+	if id not in ["window_mode","window_size"]: game.save_data.set_value("settings",id,new_value)
 	game.persist()
 
 func apply(id, v):
@@ -83,6 +94,8 @@ func apply(id, v):
 		"tree_detail_m":
 			Woods.set_detail(v)
 			game.get_tree().call_group("tree_lod","update_tree_ranges")
+		"window_mode": game.display.set_fullscreen(v)
+		"window_size": game.display.resize_window(v)
 		"resolution": game.get_viewport().scaling_3d_scale = v/100.0
 		"antialiasing":
 			var viewport = game.get_viewport()

@@ -106,7 +106,11 @@ func _ready():
 	guide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	resized.connect(layout)
+	get_window().size_changed.connect(refresh_display,CONNECT_DEFERRED)
 	layout()
+
+func refresh_display():
+	if is_visible_in_tree() and tab == 1 and not rows.is_empty(): select(selected,false)
 
 func layout():
 	var margin = clampf(size.x*0.045,18,70)
@@ -132,7 +136,7 @@ func open_tab(index):
 		var active = i == tab
 		tabs[i].add_theme_stylebox_override("normal",style(Color("#283537") if active else CLEAR,GOLD if active else Color("#4b5659"),3 if active else 1))
 		tabs[i].add_theme_color_override("font_color",GOLD if active else LIGHT)
-	for id in Preferences.PAGES[tab]: add_row(id)
+	for id in prefs.page(tab): add_row(id)
 	scroll.scroll_vertical = 0
 	select(0)
 	fit_list()
@@ -195,9 +199,15 @@ func select(index, reveal = true):
 			var items = prefs.choices(r.id)
 			var pos = items.find(prefs.value(r.id))
 			if r.slider: r.slider.set_value_no_signal(pos)
-			r.arrows[0].disabled = items.size() > 2 and pos == 0
-			r.arrows[1].disabled = items.size() > 2 and pos == items.size()-1
+			r.value_button.disabled = items.size() <= 1
+			r.arrows[0].disabled = items.size() <= 1 or (items.size() > 2 and pos == 0)
+			r.arrows[1].disabled = items.size() <= 1 or (items.size() > 2 and pos == items.size()-1)
 	hint.text = Preferences.OPTIONS[rows[selected].id][1]
+	if rows[selected].id == "window_size":
+		if prefs.game.display.browser_fullscreen:
+			hint.text = "Im Web bestimmt der Browser die Größe der Spielfläche."
+		elif prefs.game.display.fullscreen():
+			hint.text = "Im randlosen Vollbild bestimmt der Bildschirm die Auflösung. Die Fenstergröße bleibt gespeichert."
 	if reveal: reveal_selection.call_deferred()
 
 func reveal_selection():
@@ -227,6 +237,7 @@ func step_at(index, direction, cycle = false):
 	var id = rows[index].id
 	if Preferences.OPTIONS[id].size() <= 2: return
 	var items = prefs.choices(id)
+	if items.size() <= 1: return
 	var pos = items.find(prefs.value(id))+direction
 	pos = posmod(pos,items.size()) if cycle or items.size() == 2 else clampi(pos,0,items.size()-1)
 	prefs.change(id,items[pos])
