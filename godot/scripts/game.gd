@@ -19,7 +19,7 @@ const COUNTDOWN = 3.0
 const CAMERAS = ["Verfolger","Verfolger weit","Cockpit","Motorhaube"]
 const FOV = [62.0,62.0,72.0,66.0]
 const BOOST = [14.0,14.0,8.0,12.0]
-const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"],["tracks","Streckenauswahl"]]
+const MAIN = [["drive","Fahren"],["garage","Garage"],["settings","Einstellungen"],["tracks","Streckenauswahl"],["quit","Spiel beenden"]]
 const PAUSE = [["resume","Weiterfahren"],["drive","Neustart"],["settings","Einstellungen"],["main","Hauptmenü"]]
 const HELP = "↑ / W   Gas     ↓ / S   Bremsen und rückwärts\n← → / A D   Lenken     Leertaste   Handbremse\nC   Kamera     V halten   Rückblick     M   Ton\nQ / E   Schalten (Manuell)     R   Checkpoint     P / Esc   Pause\nGamepad   R2 / L2 Gas und Bremse · R1 / L1 Schalten · ✕ Handbremse\nKreuz ← → Kamera · ↓ Rückblick · ↑ Einstellungen"
 
@@ -278,6 +278,15 @@ func settings(selected = 0):
 
 func menu_action(id):
 	match id:
+		"quit":
+			if state != "menu": return
+			if OS.has_feature("web"):
+				var page = JavaScriptBridge.get_interface("document")
+				var notice = page.createElement("p")
+				notice.textContent = "Spiel beendet. Du kannst diesen Tab schließen."
+				notice.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#141d20;color:white;font:1.2rem system-ui;z-index:9999"
+				page.body.appendChild(notice)
+			get_tree().quit()
 		"drive": start_race()
 		"main": main_menu(1 if state == "garage" else (3 if state == "tracks" else 0))
 		"tracks": track_menu()
