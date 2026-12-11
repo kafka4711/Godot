@@ -13,6 +13,8 @@ const STOP_SPEED = 0.4
 
 var damage = preload("res://damage/crash.gd").new()
 var spec: Dictionary
+var collision_half: Vector2
+var collision_radius_world: float
 var x: float
 var y: float
 var heading: float
@@ -67,6 +69,8 @@ var kappa: float
 
 func _init(data):
 	spec = data
+	collision_half = Vector2(spec.length,spec.width)*0.5/SCALE
+	collision_radius_world = collision_half.length()*SCALE
 	var s = spec
 	# Positive Vorspur dreht das linke Rad nach rechts und das rechte nach links.
 	for i in 4:

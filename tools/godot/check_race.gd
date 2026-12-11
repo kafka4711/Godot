@@ -232,6 +232,25 @@ func run():
 	tap(KEY_ENTER)
 	tap(KEY_ESCAPE)
 	check(ghost_off and game.ghost.enabled and game.state == "paused","Geisterauto im Pausemenü aus- und eingeschaltet")
+	tap(KEY_ENTER)
+	tap(KEY_TAB)
+	var detail_row = game.options.page(1).find("tree_detail_m")
+	for i in detail_row: tap(KEY_DOWN)
+	var woods = preload("res://landscape/woodland.gd")
+	check(woods.detail_metres == woods.DEFAULT_DETAIL,"Alter Spielstand erhält die Standard-Sichtweite")
+	tap(KEY_LEFT)
+	game.settings_screen.rows[detail_row].arrows[1].pressed.emit()
+	pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	var band = woods.fade_range()
+	var cells = get_nodes_in_group("tree_lod")
+	var covered = not cells.is_empty()
+	for habitat in cells:
+		for pair in habitat.tree_batches:
+			covered = covered and pair[0].custom_aabb == pair[1].custom_aabb and is_equal_approx(pair[0].visibility_range_end,band.y+pair[2]) and pair[1].visibility_range_begin <= band.x-pair[2]+0.01
+	for material in woods.lod_materials:
+		covered = covered and material.get_shader_parameter("transition") == band
+	check(covered and woods.detail_metres == 84,"Tastatur, Maus und Gamepad aktualisieren beide Baumstufen und ihre Zellgrenzen")
+	tap(KEY_ESCAPE)
 	tap(KEY_ESCAPE)
 	for i in 181: game._physics_process(DT)
 	check(game.state == "racing","Countdown abgeschlossen")
@@ -307,6 +326,7 @@ func run():
 	await create_timer(0.5).timeout
 	load_game()
 	await create_timer(0.15).timeout
+	check(woods.detail_metres == 84,"Baumdetaildistanz nach Neustart")
 	check(game.car.spec.id == "compact" and not game.car.steer_assist,"Fahrzeug und Einstellung nach Neustart")
 	check(is_equal_approx(game.record("best_race"),result) and game.record("best_lap") > 0,"Rekorde nach Neustart")
 	check(game.ghost.best != null and is_equal_approx(game.ghost.best.time,game.record("best_lap")),"Geist nach Neustart geladen")

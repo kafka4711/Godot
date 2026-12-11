@@ -1,0 +1,147 @@
+extends SceneTree
+## Bedient die vier Reiter und prüft ihre Wirkung an Kamera, Mixer und Fahreingabe.
+var game
+var failed = false
+var path = OS.get_temp_dir().path_join("rallye-einstellungen-%d.cfg" % OS.get_process_id())
+
+func _initialize():
+	call_deferred("run")
+
+func check(condition, title):
+	print(("OK  " if condition else "FEHLER  ")+title)
+	failed = failed or not condition
+
+func load_game():
+	game = load("res://main.tscn").instantiate()
+	game.save_path = path
+	root.add_child(game)
+
+func press(code, down):
+	var ev = InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = down
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+func tap(code):
+	press(code,true)
+	press(code,false)
+
+func run():
+	load_game()
+	var custom_size = Vector2i.ZERO
+	await game.menu_action("settings")
+	var screen = game.settings_screen
+	check(screen.visible and root.disable_3d and screen.tabs.size() == 4,"Motorraum und vier Reiter aus dem Hauptmenü")
+	tap(KEY_E)
+	var graphics = game.options.page(1)
+	if game.display.embedded:
+		var preview_size = root.size
+		var preview_mode = root.mode
+		var size_row = graphics.find("window_size")
+		var mode_row = graphics.find("window_mode")
+		check(size_row >= 0 and mode_row >= 0,"Beide Fensteroptionen im eingebetteten Grafikmenü")
+		screen.activate(size_row)
+		custom_size = game.display.selected_size()
+		screen.activate(mode_row)
+		var saved = ConfigFile.new()
+		check(saved.load(path) == OK and saved.get_value("display","mode",-1) == Window.MODE_FULLSCREEN
+			and saved.get_value("display","window_size",Vector2i.ZERO) == custom_size
+			and root.mode == preview_mode and root.size == preview_size,
+			"Vorschau speichert Modus und Größe für das eigenständige Fenster")
+		screen.activate(mode_row)
+	if game.display.available:
+		var size_row = graphics.find("window_size")
+		var mode_row = graphics.find("window_mode")
+		var previous = root.size
+		screen.activate(size_row)
+		await create_timer(0.2).timeout
+		check(root.size != previous,"Menüauflösung ändert die native Fenstergröße")
+		root.size = game.display.max_client_size().min(Vector2i(1054,642))
+		await create_timer(0.2).timeout
+		custom_size = root.size
+		check(screen.rows[size_row].value_button.text == "%d × %d" % [custom_size.x,custom_size.y],"Freie Fenstermaße erscheinen sofort im Grafikmenü")
+		screen.activate(mode_row)
+		await create_timer(0.9).timeout
+		check(root.mode == Window.MODE_FULLSCREEN and game.display.windowed_size == custom_size
+			and screen.rows[size_row].value_button.disabled,"Randloses Vollbild verwendet die Monitorauflösung")
+		screen.activate(mode_row)
+		await create_timer(0.9).timeout
+		check(root.mode == Window.MODE_WINDOWED and root.size == custom_size,"Zurück zur freien Fenstergröße")
+	screen.rows[graphics.find("resolution")].arrows[0].pressed.emit()
+	check(is_equal_approx(root.scaling_3d_scale,0.9),"Interne 3D-Auflösung sofort geändert")
+	var modes = game.options.choices("antialiasing")
+	for i in modes.find("MSAA 2×"): screen.activate(graphics.find("antialiasing"))
+	check(root.msaa_3d == Viewport.MSAA_2X and not root.use_taa,"MSAA statt zeitlicher Kantenglättung")
+	screen.activate(graphics.find("frame_limit"))
+	check(Engine.max_fps == 30,"Bildratenlimit aktiv")
+	screen.tabs[2].pressed.emit()
+	screen.rows[1].slider.value = 6
+	screen.rows[2].slider.value = 7
+	screen.rows[3].slider.value = 3
+	var sound = game.get_node("Sound")
+	check(is_equal_approx(AudioServer.get_bus_volume_linear(0),0.6) and is_equal_approx(sound.motor_level,0.7)
+		and is_equal_approx(sound.turbo_level,0.3),"Drei unabhängige Pegel am Audiomixer")
+	screen.activate(4)
+	game._process(0.1)
+	check(sound.sample_time > 0 and sound.gain > 0 and sound.turbo_gain > 0,"Klangprobe für Motor und Turbo")
+	tap(KEY_M)
+	check(sound.muted and game.options.value("muted"),"Stummschaltung und Kurztaste synchron")
+	tap(KEY_TAB)
+	check(sound.sample_time == 0,"Klangprobe endet beim Reiterwechsel")
+	screen.rows[0].slider.value = 5
+	screen.rows[1].slider.value = 3
+	game.controls.stick_x = 0.19
+	game.controls.gas_pedal = 0.11
+	game.controls.read(game.inputs,true)
+	check(game.inputs.steer == 0 and game.inputs.gas == 0,"Beide Gamepad-Totzonen wirken auf die Fahreingabe")
+	screen.activate(2)
+	tap(KEY_S)
+	tap(KEY_M)
+	check(screen.binding == "key_gas" and sound.muted,"Doppelte und reservierte Taste bleiben gesperrt")
+	tap(KEY_ESCAPE)
+	check(screen.binding.is_empty() and screen.tab == 3 and game.state == "settings","Esc bricht nur die laufende Tastenbelegung ab")
+	screen.activate(2)
+	tap(KEY_F)
+	press(KEY_F,true)
+	game.controls.read(game.inputs,true)
+	check(game.inputs.gas == 1 and game.controls.keys.key_gas == KEY_F,"Neue Gastaste wirkt auf das Fahrzeug")
+	press(KEY_F,false)
+	press(KEY_W,true)
+	game.controls.read(game.inputs,true)
+	check(game.inputs.gas == 0,"Ersetzte Gastaste ist frei")
+	press(KEY_W,false)
+	tap(KEY_ESCAPE)
+	if game.iris.busy: await game.iris.finished
+	check(game.state == "menu" and not root.disable_3d and not screen.visible,"Zurück zum Hauptmenü mit laufender 3D-Szene")
+	if game.display.available:
+		root.size = custom_size-Vector2i(12,10)
+		await create_timer(0.65).timeout
+		custom_size = root.size
+		var written = ConfigFile.new()
+		check(written.load(path) == OK and written.get_value("display","window_size",Vector2i.ZERO) == custom_size,
+			"Ziehen am Fensterrahmen speichert die Größe ohne weitere Menüaktion")
+	game.queue_free()
+	await process_frame
+	await process_frame
+	if custom_size != Vector2i.ZERO and not Engine.is_embedded_in_editor(): root.size = Vector2i(800,500)
+	load_game()
+	if custom_size != Vector2i.ZERO:
+		check(game.display.selected_size() == custom_size,"Fenstergröße aus Spielstand wiederhergestellt")
+	check(game.controls.keys.key_gas == KEY_F and is_equal_approx(game.controls.stick_zone,0.25)
+		and game.get_node("Sound").muted and root.msaa_3d == Viewport.MSAA_2X and Engine.max_fps == 30,"Gespeicherte Eingabe-, Grafik- und Soundwerte beim Neustart")
+	game.start_race()
+	game.paused_from = "countdown"
+	game.pause_menu()
+	await game.menu_action("settings")
+	var remaining = game.countdown
+	for i in 12: game._physics_process(1.0/60)
+	game.settings_screen.open_tab(3)
+	game.settings_screen.activate(7)
+	game.settings_screen.back.emit()
+	game.menu_action("resume")
+	check(game.countdown == remaining and game.state == "countdown" and not root.disable_3d,"Rückkehr zur Rennpause ohne verlorene Countdownzeit")
+	check(game.controls.keys.key_gas == KEY_W,"Standardbelegung wiederhergestellt")
+	game.free()
+	DirAccess.remove_absolute(path)
+	quit(1 if failed else 0)

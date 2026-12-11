@@ -6,7 +6,7 @@ Im Hauptmenü driftet der Gruppe-B-Wagen in Zeitlupe über die Schieferkehre, ei
 
 Beim Wechsel zwischen Hauptmenü, Garage und Rennen schließt und öffnet sich eine siebenblättrige Iris. Beim ersten Garagenbesuch zeigt ein Ladebildschirm den Aufbau der Werkstatt. Die Kamera fährt anschließend in einem kurzen Bogen zur Hebebühne. [Garageneinfahrt ansehen](docs/garageneinfahrt.webp)
 
-Auf dem Rundkurs wachsen Fichten, Kiefern und Birken in unterschiedlich dichten Beständen. Am Pikes Peak dünnt der Bergwald an der Baumgrenze aus, Maryhill behält seine offenen Wiesen. In der Nähe bestehen die Bäume aus Stämmen, Ästen und Zweigflächen. Für die Ferne erzeugt `tools/godot/bake_forest_lod.gd` Ansichten derselben Modelle. Die Baumtexturen, Fernansichten und Grashalme sind prozedurale Eigenwerke unter der Projektlizenz.
+Auf dem Rundkurs wachsen Fichten, Kiefern und Birken in unterschiedlich dichten Beständen. Am Pikes Peak dünnt der Bergwald an der Baumgrenze aus, Maryhill behält seine offenen Wiesen. In der Nähe bestehen die Bäume aus Stämmen, Ästen und Zweigflächen. Für die Ferne erzeugt `tools/godot/bake_forest_lod.gd` Ansichten derselben Modelle. Unter **Einstellungen → Grafik → Baumdetails bis** lässt sich die Reichweite der detaillierten Bäume von 36 bis 168 m wählen (Standard 72 m). Dahinter geht jeder Baum über weitere 24 m in seine Fernansicht über. Die Baumtexturen, Fernansichten und Grashalme sind prozedurale Eigenwerke unter der Projektlizenz.
 
 Bei einem Unfall berechnet die Godot-Fassung den Impuls am Kontaktpunkt aus Masse, Trägheitsmoment und Anfahrwinkel. Die aufgenommene Energie staucht die getroffene Karosseriezone. Fronttreffer können Motorleistung kosten, Treffer am Rad verändern Spur, Grip und Bremswirkung. Harte Landungen belasten das Fahrwerk. Der Checkpoint-Reset erhält Schäden, ein neues Rennen beginnt mit repariertem Fahrzeug. Die Steifigkeiten und Schadensgrenzen sind Spielparameter. [Karosserien vor und nach einem versetzten Fronttreffer](docs/aufprallvergleich.webp)
 
@@ -18,7 +18,11 @@ Wähle zwischen drei Runden auf der Schotterpiste, einem kurzen Asphaltanstieg a
 2. In Godot **4.7.2** im Projektmanager **Importieren** wählen und `godot/project.godot` öffnen.
 3. **F5** startet das Hauptmenü. In der **Garage** das Auto wählen, abstimmen oder auf dem Rollenprüfstand messen. Unter **Streckenauswahl** eine Karte mit Höhenprofil ansehen und die Prüfung starten. **Fahren** wiederholt die zuletzt gewählte Strecke.
 
-Mit Godot im Suchpfad genügt im Repository auch `godot --path godot`. Alle Szenen, Texturen und Fahrzeugdaten sind enthalten. Das Spiel läuft offline. Godot speichert Rekorde pro Fahrzeug und Strecke, Strecken- und Fahrzeugwahl, Abstimmung je Auto und Einstellungen (Lenkhilfe, Geisterauto, Schaltung) in `user://rallye.cfg`, den Geist des Rundkurses in `user://rallye_ghost_<auto>.dat` und die beste Bergfahrt in `user://rallye_ghost_<strecke>_<auto>.dat`. Die Browserfassung verwendet weiterhin ihren eigenen lokalen Speicher.
+Mit Godot im Suchpfad genügt im Repository auch `godot --path godot`. Alle Szenen, Texturen und Fahrzeugdaten sind enthalten. Das Spiel läuft offline. Godot speichert Rekorde pro Fahrzeug und Strecke, Strecken- und Fahrzeugwahl, Abstimmung je Auto und die Einstellungen aller vier Reiter in `user://rallye.cfg`, den Geist des Rundkurses in `user://rallye_ghost_<auto>.dat` und die beste Bergfahrt in `user://rallye_ghost_<strecke>_<auto>.dat`. Die Browserfassung verwendet weiterhin ihren eigenen lokalen Speicher.
+
+**Einstellungen** sind aus dem Hauptmenü und der Rennpause erreichbar. Unter **Gameplay** lassen sich Fahrhilfen und Kamerabewegung einstellen, unter **Grafik** Baumdetails, interne 3D-Auflösung, Kantenglättung und Bildratenlimit. Auf dem Desktop stehen zusätzlich **Fenstermodus** und **Fensterauflösung** zur Wahl. Beim eingebetteten Spielstart im Godot-Editor gelten die beiden Fensteroptionen für den nächsten Start in einem eigenen Spielfenster. Randloses Vollbild nutzt die Bildschirmauflösung. Beim Zurückwechseln und beim nächsten Start wird die letzte Fenstergröße wiederhergestellt, auch wenn sie am Rahmen geändert wurde. Im Webexport lässt sich bei Browserfreigabe zwischen Browserfenster und Vollbild wechseln. Die Spielfläche folgt der Browsergröße. **Sound** bietet getrennte Pegel für Motor und Turbo sowie eine Klangprobe. Unter **Eingabe** lassen sich die Totzonen für Lenkstick und Pedale sowie die fünf Fahrtasten ändern. Die Pfeiltasten bleiben als zweite Belegung verfügbar. Änderungen wirken sofort und werden gespeichert.
+
+Der Motorraum im Hintergrund ist ein prozedurales Eigenwerk unter der Projektlizenz. Das Bild lässt sich mit `godot --path godot --script ../tools/godot/bake_engine_bay.gd` aus Geometrie, Materialien und Werkstattbeleuchtung neu rendern.
 
 Für einen Godot-Webexport im Editor die zur Engine-Version passenden Exportvorlagen installieren und unter **Projekt → Exportieren → Web** exportieren. Den erzeugten Ordner über einen Webserver bereitstellen. Für den direkten Start per Doppelklick steht die Browserfassung zur Verfügung.
 
@@ -64,7 +68,8 @@ Voraussetzung ist ein Browser mit WebGL-Unterstützung (alle aktuellen Browser).
 | Back / Share | Ton an/aus |
 | In Menüs | Kreuz oder Stick wählt, A bzw. ✕ bestätigt, B bzw. ○ zurück |
 | Esc (in der Garage) | Eine Ebene zurück |
-| ← → / Enter (in den Einstellungen) | Lenkhilfe bzw. Geisterauto an/aus |
+| Tab / Umschalt+Tab, Q / E oder LB / RB | Einstellungsreiter wechseln |
+| ↑ ↓, ← →, Enter (in den Einstellungen) | Zeile wählen, Wert ändern, Auswahl bestätigen |
 
 ## Bergprüfungen in Godot
 

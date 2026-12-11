@@ -2,16 +2,50 @@ extends RefCounted
 const Canopy = preload("res://landscape/canopy.gd")
 const S = 10.5
 const CELL = 36.0
-const DETAIL_END = 72.0
+const DEFAULT_DETAIL = 72
+const MIN_DETAIL = 36
+const MAX_DETAIL = 168
+const DETAIL_STEP = 12
+const BLEND_METRES = 24
+const LOD_SHADER = preload("res://landscape/tree_lod.gdshader")
 const FAR_END = 850.0
 const CARDS = [preload("res://landscape/fichte_fern.png"),preload("res://landscape/kiefer_fern.png"),preload("res://landscape/birke_fern.png")]
 static var library = {}
+static var lod_materials: Array[ShaderMaterial] = []
+static var detail_metres = DEFAULT_DETAIL
+
+static func set_detail(value):
+	var saved = int(value) if typeof(value) in [TYPE_INT,TYPE_FLOAT] and is_finite(float(value)) else DEFAULT_DETAIL
+	detail_metres = clampi(snappedi(saved,DETAIL_STEP),MIN_DETAIL,MAX_DETAIL)
+	for material in lod_materials:
+		material.set_shader_parameter("transition",fade_range())
+
+static func fade_range():
+	return Vector2(detail_metres,detail_metres+BLEND_METRES)*S
+
+static func lod_material(base: StandardMaterial3D, billboard: bool):
+	var m = ShaderMaterial.new()
+	m.shader = LOD_SHADER
+	m.set_shader_parameter("transition",fade_range())
+	m.set_shader_parameter("diffuse_map",base.albedo_texture)
+	m.set_shader_parameter("tint",base.albedo_color)
+	m.set_shader_parameter("vertex_tint",base.vertex_color_use_as_albedo)
+	m.set_shader_parameter("billboard",billboard)
+	m.set_shader_parameter("roughness",base.roughness)
+	m.set_shader_parameter("specular",base.metallic_specular)
+	if base.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+		m.set_shader_parameter("cutout",base.alpha_scissor_threshold)
+	lod_materials.append(m)
+	return m
 
 static func shapes(original):
 	if not library.is_empty(): return library
 	for i in Canopy.FORMS.size():
 		var kind = Canopy.FORMS[i]
-		library[kind] = Canopy.tree(kind,original)
+		var tree = Canopy.tree(kind,original)
+		for j in tree.get_surface_count():
+			tree.surface_set_material(j,lod_material(tree.surface_get_material(j),false))
+		library[kind] = tree
 		var quad = QuadMesh.new()
 		quad.size = Vector2(1.24*416.0/512,1.24)
 		quad.center_offset = Vector3.UP*0.47
@@ -24,6 +58,9 @@ static func shapes(original):
 		m.roughness = 1.0
 		quad.material = m
 		library[kind+"_fern"] = quad
+		var paired_card = quad.duplicate()
+		paired_card.material = lod_material(m,true)
+		library[kind+"_lod"] = paired_card
 	library.blades = Canopy.blades()
 	return library
 
