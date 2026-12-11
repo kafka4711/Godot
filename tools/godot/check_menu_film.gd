@@ -23,15 +23,16 @@ func run():
 	var initial_clock = film.clock
 	var initial_position = film.hero.position
 	var initial_world_time = Engine.time_scale
-	film.advance(1.0)
+	for i in 60: film.advance(1.0/60)
 	check(is_equal_approx(film.clock-initial_clock,film.SLOW_MOTION) and initial_world_time == Engine.time_scale
 		and initial_position.distance_to(film.hero.position) > 20,"Zeitlupe bewegt nur den Menüwagen")
-	check(absf(film.slip_at(film.clock*film.SPEED)) > deg_to_rad(15) and film.clouds.instance_count > 60,
-		"Driftwinkel und Staubfahne an der ersten Kehre")
-	var pose = film.hero.transform
-	film.advance(film.road.length/(film.SPEED*film.SLOW_MOTION))
-	check(film.hero.position.distance_to(pose.origin) < 0.02 and film.hero.basis.x.dot(pose.basis.x) > 0.999,
-		"Geschlossene Fahrspur ohne Positions- oder Winkelsprung")
+	var driver = film.driver
+	check(absf(driver.slip_angle) > deg_to_rad(15) and film.strengths[2*(film.last_emission % film.PAIRS)] > 0.5,
+		"Die erste Kehre zeigt Reifenschlupf und Staub")
+	var pose = film.hero.position
+	film.advance(1.0/144)
+	check(film.hero.position.distance_to(pose) > 0.01,"Flüssige Bewegung auch zwischen zwei Physikschritten")
+	check_laps(film)
 	for action in ["settings","garage","tracks"]:
 		game.menu_action(action)
 		check(not film.visible and root.get_camera_3d() == game.camera,"Spielkamera aktiv · "+action)
@@ -48,3 +49,31 @@ func run():
 	await process_frame
 	DirAccess.remove_absolute(path)
 	quit(1 if failed else 0)
+
+func check_laps(film):
+	var driver = film.driver
+	var laps = 0
+	var max_error = 0.0
+	var max_slip = 0.0
+	var accelerated = false
+	var braked = false
+	var countersteered = false
+	var recovered = false
+	for i in 60*120:
+		var old = driver.progress
+		film.simulate_step()
+		var car = driver.car
+		var point = Vector3(car.x,0,car.y)/driver.S
+		max_error = maxf(max_error,point.distance_to(film.road.center(driver.progress)))
+		max_slip = maxf(max_slip,absf(driver.slip_angle))
+		accelerated = accelerated or (car.throttle > 0.7 and car.ax > 2)
+		braked = braked or (car.brake_level > 0.2 and car.ax < -2)
+		if absf(driver.slip_angle) > deg_to_rad(12) and car.yaw_rate*car.steer_angle < -0.02:
+			countersteered = true
+		if countersteered and absf(driver.slip_angle) < deg_to_rad(3): recovered = true
+		if driver.progress < old-film.road.length*0.5: laps += 1
+		if laps == 5: break
+	check(accelerated and braked,"Gas und Betriebsbremse bewirken messbare Beschleunigung und Verzögerung")
+	check(countersteered and recovered,"Vorderräder lenken gegen die Gierbewegung und der Wagen fängt den Drift ab")
+	check(laps == 5 and max_error < film.road.ROAD_EDGE-driver.car.spec.trackRear/2-0.15,
+		"%d Runden · maximal %.2f m Abstand zur Mittellinie · %.1f° Driftwinkel" % [laps,max_error,rad_to_deg(max_slip)])

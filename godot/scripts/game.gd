@@ -228,7 +228,7 @@ func main_menu(selected = 0):
 		menu_film = MenuFilm.instantiate()
 		menu_film.position = Vector3(-26000,0,-26000)
 		add_child(menu_film)
-		menu_film.build($Track,course.data.cars.groupB,$WorldEnvironment.environment)
+		menu_film.build($Track,course.data.cars.groupB,course.data.surfaces,$WorldEnvironment.environment)
 	menu_film.show()
 	$Sun.hide()
 	menu_film.lens.make_current()

@@ -2,7 +2,7 @@
 
 Rallye 3D ist ein natives Godot-Spiel (GDScript). **Weiterentwickelt wird nur noch die Godot-Fassung.** Die ursprüngliche Browserfassung mit [Three.js](https://threejs.org/) liegt weiter im Repository: Aus ihr erzeugt der Konverter Strecke, Modelle und Fahrzeugdaten der Godot-Fassung, und ihre Fahrphysik ist die Referenz für den Physiktest. Der letzte Stand der reinen Browserfassung ist als Branch `archiv/browserfassung` und Tag `browserfassung-final` gesichert.
 
-Im Hauptmenü driftet der Gruppe-B-Wagen in Zeitlupe über die Schieferkehre, einen eigens entworfenen, rund 200 Meter langen Schotterkurs. [Sechs Sekunden aus dem Hauptmenü ansehen](docs/menue-schieferkehre.webp)
+Im Hauptmenü driftet der Gruppe-B-Wagen in Zeitlupe über die Schieferkehre, einen eigens entworfenen, rund 200 Meter langen Schotterkurs. Der Menüfahrer bremst vor der Kehre an, zieht kurz die Handbremse und lenkt gegen, sobald das Heck ausbricht. Reifenkräfte, Raddrehzahlen und Lastwechsel berechnet dieselbe Physik wie im Rennen. [Sechs Sekunden aus dem Hauptmenü ansehen](docs/menue-schieferkehre.webp)
 
 Wähle zwischen drei Runden auf der Schotterpiste, einem kurzen Asphaltanstieg auf den Maryhill Loops und der klassischen Schotterfahrt zum Gipfel des Pikes Peak.
 
