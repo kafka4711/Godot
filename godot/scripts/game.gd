@@ -1,6 +1,7 @@
 extends Node3D
 
 const Car = preload("res://scripts/car.gd")
+const Workshop = preload("res://workshop/garage.tscn")
 const Course = preload("res://scripts/course.gd")
 const Scenery = preload("res://scripts/scenery.gd")
 const Ghost = preload("res://scripts/ghost.gd")
@@ -21,6 +22,7 @@ var car
 var scenery
 var ghost = Ghost.new()
 var controls = Controls.new()
+var workshop
 var model: Node3D
 var body: Node3D
 var wheels = []
@@ -112,13 +114,23 @@ func reset_race():
 	surface = course.data.surfaces.road
 	message("",0)
 
+func leave_workshop():
+	if not workshop or not workshop.visible: return
+	workshop.hide()
+	$Track.show()
+	$Sun.show()
+	$Effects.show()
+	camera.environment = null
+
 func main_menu(selected = 0):
+	leave_workshop()
 	state = "menu"
 	reset_race()
 	ui.set_hud(false)
 	ui.menu("RALLYE 3D","Schotterpiste · 3 Runden",MAIN,"Auto   %s\n\n%s" % [car.spec.name,HELP],selected)
 
 func start_race():
+	leave_workshop()
 	reset_race()
 	state = "countdown"
 	ui.panel.hide()
@@ -128,6 +140,19 @@ func start_race():
 
 func garage():
 	state = "garage"
+	if not workshop:
+		workshop = Workshop.instantiate()
+		workshop.position = Vector3(-2000,0,-2000)
+		workshop.scale = Vector3.ONE*Car.SCALE
+		add_child(workshop)
+	workshop.show()
+	$Track.hide()
+	$Sun.hide()
+	$Effects.hide()
+	camera.environment = workshop.environment
+	model.position = workshop.fit_car(car.spec)
+	model.rotation = Vector3.ZERO
+	body.rotation = Vector3.ZERO
 	ui.menu("GARAGE",car.spec.name,[["switch","←   Fahrzeug wechseln   →"],["main","Zurück"]],
 		"%s\nBeste Runde   %s     Rennen   %s\nMaus ziehen zum Drehen · Esc / Enter zurück" % [
 		car.spec.description,ui.record_text(record("best_lap")),ui.record_text(record("best_race"))],0,true)
@@ -148,7 +173,7 @@ func menu_action(id):
 		"drive": start_race()
 		"main": main_menu(1 if state == "garage" else 0)
 		"garage":
-			orbit = car.heading+0.7
+			orbit = 0.88
 			orbit_pitch = 0.28
 			orbit_idle = 0
 			garage()
@@ -194,7 +219,7 @@ func _input(event):
 	if not is_node_ready(): return
 	if state == "garage" and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		orbit += event.relative.x*0.007
-		orbit_pitch = clampf(orbit_pitch+event.relative.y*0.007,0.03,1.25)
+		orbit_pitch = clampf(orbit_pitch+event.relative.y*0.007,0.06,0.48)
 		orbit_idle = 0
 	var stick_step = controls.track(event)
 	var in_menu = state not in ["countdown","racing"]
@@ -264,7 +289,8 @@ func _physics_process(dt):
 	if message_time > 0:
 		message_time -= dt
 		if message_time <= 0: message("",0)
-	if state in ["menu","garage","settings"]:
+	if state == "garage": return
+	if state in ["menu","settings"]:
 		scenery.update_people(dt,car)
 		return
 	if state == "finished": return
@@ -351,19 +377,25 @@ func _process(dt):
 	ghost.show_at(elapsed-lap_start,state in ["countdown","racing"],car,dt)
 	var k = car.spec.cameraScale
 	var center = model.position
-	if state in ["menu","garage","settings"]:
-		var in_garage = state == "garage"
-		if in_garage:
-			orbit_idle += dt
-			if orbit_idle >= 3 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): orbit += 0.15*dt
-		else: orbit += 0.25*dt
-		var pitch_angle = orbit_pitch if in_garage else 0.27
-		var distance = (92 if in_garage else 135)*k
-		var target = center+Vector3.UP*(9 if in_garage else 12)*k
-		camera.position = target+Vector3(cos(orbit)*cos(pitch_angle),sin(pitch_angle),sin(orbit)*cos(pitch_angle))*distance
+	if state == "garage":
+		orbit_idle += dt
+		if orbit_idle >= 5 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): orbit += 0.085*dt
+		var distance = 6.8*Car.SCALE
+		var eye = Vector3(cos(orbit)*cos(orbit_pitch),sin(orbit_pitch),sin(orbit)*cos(orbit_pitch))
+		var target = center+Vector3.UP*0.68*Car.SCALE
+		camera.position = target+eye*distance
+		var across = Vector3(-sin(orbit),0,cos(orbit))
+		camera.look_at(target+across*1.35*Car.SCALE)
+		camera.fov = 52
+		snap = true
+		return
+	if state in ["menu","settings"]:
+		orbit += 0.25*dt
+		var target = center+Vector3.UP*12*k
+		camera.position = target+Vector3(cos(orbit)*cos(0.27),sin(0.27),sin(orbit)*cos(0.27))*135*k
 		camera.position.y = maxf(camera.position.y,course.height_at(camera.position.x,camera.position.z)+3)
 		camera.look_at(target)
-		camera.fov = 45 if in_garage else 62
+		camera.fov = 62
 		snap = true
 		return
 	var back = controls.look_back()

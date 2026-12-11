@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://workshop/interior.gd" id="1"]
+
+[sub_resource type="Environment" id="Room"]
+background_mode = 1
+background_color = Color(0.16, 0.19, 0.21, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.83, 0.9, 1, 1)
+ambient_light_energy = 0.53
+reflected_light_source = 1
+
+[node name="Werkstatt" type="Node3D"]
+script = ExtResource("1")
+environment = SubResource("Room")
