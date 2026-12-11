@@ -137,8 +137,7 @@ func check_track_features():
 	var surface = course.surface(Vector2(0,200))
 	check(surface.name == "Wiese" and surface.roll > course.data.surfaces.road.roll,"Rollwiderstand abseits der Piste")
 	var tree = course.data.colliders[0]
-	car.x = tree[0]+tree[2]+car.spec.radius-1
-	car.y = tree[1]
+	car.reset(Vector2(tree[0]+tree[2]+car.spec.length/2-1,tree[1]),PI)
 	car.vx = -50
 	course.collide(car)
 	check(car.vx > 0,"Baumkontakt lenkt das Auto ab")

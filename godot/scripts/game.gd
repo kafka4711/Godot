@@ -38,6 +38,7 @@ var controls = Controls.new()
 var workshop
 var service
 var model: Node3D
+var bodywork
 var body: Node3D
 var wheels = []
 var pivots = []
@@ -131,6 +132,7 @@ func select_car(id):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	add_child(model)
 	body = model.find_child("Body")
+	bodywork = preload("res://damage/bodywork.gd").new()
 	steering = model.find_child("Steering")
 	wheels.clear()
 	pivots.clear()
@@ -197,6 +199,7 @@ func place_car(index):
 	pose(0)
 
 func reset_race():
+	car.damage.repair()
 	place_car(0 if course.open_stage else 3)
 	if not course.open_stage: scenery.reset()
 	ghost.start_lap()
@@ -441,8 +444,7 @@ func _physics_process(dt):
 	var near = course.nearest(car.x,car.y)
 	surface = course.data.surfaces.air if car.airborne else course.surface(near)
 	var slope = Vector2.ZERO if car.airborne else course.gradient(car.x,car.y)
-	car.update(dt,inputs,surface,slope)
-	course.collide(car)
+	car.update(dt,inputs,surface,slope,course.collide)
 	var impact = course.vertical(car,dt)
 	landing_shake = maxf(landing_shake*exp(-6*dt),clampf(impact/150,0,1.5))
 	if not course.open_stage:
@@ -522,8 +524,10 @@ func pose(dt):
 	model.position = Vector3(car.x,car.z,car.y)
 	model.rotation = Vector3(car.ground_roll,-car.heading,car.ground_pitch)
 	body.rotation = Vector3(car.body_roll*1.6,0,car.body_pitch*1.6)
+	bodywork.update(body,car.damage,Car.SCALE)
 	for i in 4:
 		pivots[i].rotation.y = -car.steer_wheel[i]
+		pivots[i].rotation.x = car.damage.wheel_wear[i]*0.15*(-1 if i%2 else 1)
 		wheels[i].rotation.z -= car.wheel_omega[i]*dt
 	if steering: steering.rotation.x = car.steer_angle*car.spec.steeringRatio
 
