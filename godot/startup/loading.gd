@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const WindowDisplay = preload("res://settings/window_display.gd")
 const Loader = preload("res://startup/packed_loader.gd")
 const GAME_PATH = "res://main.tscn"
 const START_PACKS = [
@@ -8,11 +9,17 @@ const START_PACKS = [
 	["res://assets/compact.scn", "Kompaktwagen laden …"],
 ]
 
+var save_path = WindowDisplay.SAVE_PATH
+var save_data = ConfigFile.new()
+var display
+
 @onready var status: Label = $Background/Feedback/Status
 @onready var progress: ProgressBar = $Background/Feedback/Progress
 @onready var retry: Button = $Background/Feedback/Retry
 
 func _ready():
+	save_data.load(save_path)
+	display = WindowDisplay.new(get_window(),save_data,save_path)
 	retry.pressed.connect(get_tree().reload_current_scene)
 	await show_step("Spieldaten laden …",0)
 	var packed: PackedScene = await load_game()
@@ -26,6 +33,10 @@ func _ready():
 		if game: game.free()
 		show_error()
 		return
+	game.save_path = save_path
+	game.save_data = save_data
+	game.display = display
+	display = null
 	game.staged_start = true
 	game.process_mode = Node.PROCESS_MODE_DISABLED
 	get_tree().root.add_child(game)
@@ -39,6 +50,9 @@ func _ready():
 	game.process_mode = Node.PROCESS_MODE_INHERIT
 	get_tree().current_scene = game
 	queue_free()
+
+func _exit_tree():
+	if display: display.flush()
 
 func show_error():
 	status.text = "Die Spieldaten konnten nicht geladen werden."

@@ -29,16 +29,36 @@ func tap(code):
 
 func run():
 	load_game()
+	var custom_size = Vector2i.ZERO
 	await game.menu_action("settings")
 	var screen = game.settings_screen
 	check(screen.visible and root.disable_3d and screen.tabs.size() == 4,"Motorraum und vier Reiter aus dem Hauptmenü")
 	tap(KEY_E)
-	screen.rows[1].arrows[0].pressed.emit()
+	var graphics = game.options.page(1)
+	if game.display.available:
+		var size_row = graphics.find("window_size")
+		var mode_row = graphics.find("window_mode")
+		var previous = root.size
+		screen.activate(size_row)
+		await create_timer(0.2).timeout
+		check(root.size != previous,"Menüauflösung ändert die native Fenstergröße")
+		root.size = game.display.max_client_size().min(Vector2i(1054,642))
+		await create_timer(0.2).timeout
+		custom_size = root.size
+		check(screen.rows[size_row].value_button.text == "%d × %d" % [custom_size.x,custom_size.y],"Freie Fenstermaße erscheinen sofort im Grafikmenü")
+		screen.activate(mode_row)
+		await create_timer(0.9).timeout
+		check(root.mode == Window.MODE_FULLSCREEN and game.display.windowed_size == custom_size
+			and screen.rows[size_row].value_button.disabled,"Randloses Vollbild verwendet die Monitorauflösung")
+		screen.activate(mode_row)
+		await create_timer(0.9).timeout
+		check(root.mode == Window.MODE_WINDOWED and root.size == custom_size,"Zurück zur freien Fenstergröße")
+	screen.rows[graphics.find("resolution")].arrows[0].pressed.emit()
 	check(is_equal_approx(root.scaling_3d_scale,0.9),"Interne 3D-Auflösung sofort geändert")
 	var modes = game.options.choices("antialiasing")
-	for i in modes.find("MSAA 2×"): screen.activate(2)
+	for i in modes.find("MSAA 2×"): screen.activate(graphics.find("antialiasing"))
 	check(root.msaa_3d == Viewport.MSAA_2X and not root.use_taa,"MSAA statt zeitlicher Kantenglättung")
-	screen.activate(3)
+	screen.activate(graphics.find("frame_limit"))
 	check(Engine.max_fps == 30,"Bildratenlimit aktiv")
 	screen.tabs[2].pressed.emit()
 	screen.rows[1].slider.value = 6
@@ -79,10 +99,20 @@ func run():
 	tap(KEY_ESCAPE)
 	if game.iris.busy: await game.iris.finished
 	check(game.state == "menu" and not root.disable_3d and not screen.visible,"Zurück zum Hauptmenü mit laufender 3D-Szene")
+	if game.display.available:
+		root.size = custom_size-Vector2i(12,10)
+		await create_timer(0.65).timeout
+		custom_size = root.size
+		var written = ConfigFile.new()
+		check(written.load(path) == OK and written.get_value("display","window_size",Vector2i.ZERO) == custom_size,
+			"Ziehen am Fensterrahmen speichert die Größe ohne weitere Menüaktion")
 	game.queue_free()
 	await process_frame
 	await process_frame
+	if custom_size != Vector2i.ZERO: root.size = Vector2i(800,500)
 	load_game()
+	if custom_size != Vector2i.ZERO:
+		check(root.size == custom_size,"Fenstergröße aus Spielstand wiederhergestellt")
 	check(game.controls.keys.key_gas == KEY_F and is_equal_approx(game.controls.stick_zone,0.25)
 		and game.get_node("Sound").muted and root.msaa_3d == Viewport.MSAA_2X and Engine.max_fps == 30,"Gespeicherte Eingabe-, Grafik- und Soundwerte beim Neustart")
 	game.start_race()
